@@ -13409,6 +13409,26 @@ html.lgWQ .tplMake,html.lgWQ .tplLinks button[onclick^="tplEdit"]{display:none!i
   .lgEv.all{background:color-mix(in srgb,var(--c) 75%,#000);color:#fff}
 }
 
+/* B안: 위쪽 제목을 작은 한 줄로 (2026-11-29) */
+.lifeTop{padding-top:10px!important;padding-bottom:4px!important;min-height:0!important;margin-bottom:0!important}
+#lifeTitle{font-size:15px!important;letter-spacing:.06em}
+#lifeTitle *{font-size:12px!important}
+.lifeTop button{transform:scale(.8)}
+.booksHead .booksTitle,.backupHero{display:none!important}
+
+/* 일정 달력: 흰 바탕 · 칸 사이 공백 없이 넓게 · 위 버튼 한 줄 */
+#viewCalendar.lgSched .calWrap{padding:10px 6px 8px!important;margin-left:-8px!important;margin-right:-8px!important}
+#viewCalendar.lgSched .lgTopRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 4px 8px}
+#viewCalendar.lgSched .lgTopRow .lgCalTabs{width:140px;margin:0;height:32px;padding:3px}
+#viewCalendar.lgSched .lgTopRow .lgCalTabs button{height:26px;font-size:13px}
+#viewCalendar.lgSched .lgTopRow .lgCalTools{margin:0}
+#viewCalendar.lgSched .lgTopRow .lgCalTools button{height:28px;padding:0 10px}
+#viewCalendar.lgSched .calHead{margin:0 4px 2px!important}
+#viewCalendar.lgSched #calendarGrid{gap:0!important;column-gap:0!important;row-gap:0!important}
+#viewCalendar.lgSched .calDay{min-height:max(84px,calc((100vh - 300px)/6))!important;font-size:12.5px!important;padding:4px 1px 2px!important;margin:0!important;border-radius:0!important;border-top:1px solid var(--rc-line,rgba(0,0,0,.06))!important}
+#viewCalendar.lgSched .calDay.today,#viewCalendar.lgSched .calDay.selected{border-radius:8px!important}
+#viewCalendar.lgSched .lgEv{font-size:11px;padding:0 2px}
+
 </style>
 <div id="obRoot" class="hide" role="dialog" aria-modal="true" aria-label="시작 안내">
   <div class="obTop">
@@ -18387,7 +18407,9 @@ if(LG_WQ){
     t.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode()));
     t.classList.toggle('hide',!lgCalUseOn());
     let tl=wrap.querySelector('.lgCalTools');
-    if(!tl){tl=document.createElement('div');tl.className='lgCalTools';tl.innerHTML='<button type="button" class="lgSync" onclick="lgCalSync()"><span class="ic">⟳</span><span class="tx">동기화</span></button><button type="button" onclick="lgCalListOpen()">캘린더 목록</button>';t.after(tl);}
+    if(!tl){tl=document.createElement('div');tl.className='lgCalTools';tl.innerHTML='<button type="button" class="lgSync" onclick="lgCalSync()"><span class="ic">⟳</span><span class="tx">동기화</span></button><button type="button" onclick="lgCalListOpen()">목록</button>';t.after(tl);}
+    let row=wrap.querySelector('.lgTopRow');if(!row){row=document.createElement('div');row.className='lgTopRow';wrap.insertBefore(row,wrap.firstChild);}
+    if(t.parentElement!==row)row.appendChild(t);if(tl.parentElement!==row)row.appendChild(tl);
     tl.classList.toggle('hide',!(mode()==='sched'&&C.hasPerm()));
   }
   function paint(){
@@ -18594,6 +18616,16 @@ document.addEventListener('pointerdown',e=>{
   if(b.contains(a))return;
   e.preventDefault();
 },true);
+
+/* 여러 개 입력칸(태그): 빈 칸에서 지우기(←)를 누르면 마지막 것을 지움 */
+document.addEventListener('keydown',e=>{
+  const t=e.target;if(!t||!t.classList||!t.classList.contains('tplAdd')||t.value!=='')return;
+  if(e.key!=='Backspace'&&e.keyCode!==8)return;
+  const m=(t.getAttribute('oninput')||'').match(/tplFilterChips\((\d+)/);if(!m||typeof tplS==='undefined'||!tplS)return;
+  const i=+m[1],a=tplS.vals[i];if(!Array.isArray(a)||!a.length)return;
+  e.preventDefault();tplMultiDel(i,a.length-1);
+  setTimeout(()=>{const n=[...document.querySelectorAll('.tplAdd')].find(x=>(x.getAttribute('oninput')||'').includes('tplFilterChips('+i+','));n&&n.focus();},30);
+});
 
 </script>
 
