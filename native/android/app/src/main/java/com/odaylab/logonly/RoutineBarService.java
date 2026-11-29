@@ -96,7 +96,7 @@ public class RoutineBarService extends RemoteViewsService {
                 : WidgetKit.txt(ctx, 14f, false, col[1], name, WidgetKit.listW(ctx, widgetId)));
             Intent fill = new Intent();
             fill.putExtra("rid", it.optString("id"));
-            fill.putExtra("kind", check ? "check" : "input");
+            fill.putExtra("kind", check ? "check" : "app".equals(kind) ? "app" : "input");
             v.setOnClickFillInIntent(R.id.rowRoot, fill);
             return v;
         }

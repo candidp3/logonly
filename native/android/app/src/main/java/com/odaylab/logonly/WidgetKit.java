@@ -481,7 +481,8 @@ public class WidgetKit {
             v.setInt(R.id.smallBtnBg, "setColorFilter", tn[0]);
             btnText(ctx, v, "count".equals(kind) ? "+1" : "time".equals(kind) ? "시작" : "기록", tn[1]);
             v.setOnClickPendingIntent(R.id.smallBtn,
-                "count".equals(kind) ? act(ctx, rc, "count", rid, code + 3)
+                "app".equals(kind) ? openScreen(ctx, "today", code + 3)
+                : "count".equals(kind) ? act(ctx, rc, "count", rid, code + 3)
                 : "time".equals(kind) ? act(ctx, rc, "start", rid, code + 3)
                 : input(ctx, rid, code + 3));
             v.setOnClickPendingIntent(R.id.smallMain, openScreen(ctx, "today", code + 4));

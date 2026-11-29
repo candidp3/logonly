@@ -34,6 +34,16 @@ public class WidgetInputActivity extends Activity {
         String rid = getIntent().getStringExtra("rid");
         if (rid == null || rid.isEmpty()) { finish(); return; }
         String kind = getIntent().getStringExtra("kind");
+        if ("app".equals(kind)) {
+            /* 프리다이빙처럼 앱 화면이 필요한 기록: 앱의 TODAY로 */
+            try {
+                startActivity(new Intent(this, MainActivity.class)
+                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra("widgetOpen", "screen:today"));
+            } catch (Exception ignored) {}
+            finish(); overridePendingTransition(0, 0);
+            return;
+        }
         if ("check".equals(kind) || "count".equals(kind) || "start".equals(kind) || "stop".equals(kind)) {
             /* 4×4 목록에서 체크 등: 창 없이 바로 처리 */
             RoutineWidgetProvider.handleTap(this, getIntent());
