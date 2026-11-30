@@ -17,7 +17,7 @@
         <ImageView android:id="@+id/qlBg" android:layout_width="44dp" android:layout_height="44dp" android:layout_gravity="center" android:src="@drawable/widget_dot_fill" />
         <ImageView android:id="@+id/qlPlus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" />
       </FrameLayout>
-      <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+      <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
       <ImageView android:id="@+id/smallSync" android:layout_width="26dp" android:layout_height="20dp" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:src="@drawable/ic_w_refresh" android:scaleType="fitCenter" />
     </LinearLayout>
   </FrameLayout>
