@@ -44,13 +44,10 @@ public class CalMonthService extends RemoteViewsService {
             RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_cal_cell);
             float d = WidgetKit2.dp(ctx);
             int[] s = WidgetKit2.size(ctx, id, 340, 420);
-            int hDp = s[1];
-            android.content.SharedPreferences sp = ctx.getSharedPreferences(RoutineWidgetProvider.PREFS, Context.MODE_PRIVATE);
-            int ref = Math.max(sp.getInt("capRefMonth", 0), hDp);
-            int capDp = Math.min(hDp, Math.max(200, Math.round(ref * 0.94f)));
-            int w = Math.round((s[0] - 16) * d / 7f);
-            int h = Math.max(Math.round(30 * d), Math.round((capDp - 10 - 8 - 34 - 20) * d / weeks));
-            int[] col = RoutineWidgetProvider.colors(ctx, cfg), a = WidgetKit2.acc(ctx, cfg, "cal");
+            int capDp = WidgetKit2.monthCapDp(ctx, id);
+            float W = s[0] * d, gap = WidgetKit2.GAP_DP * d;
+            int w = Math.round((W - 6 * gap) / 7f);
+            int h = Math.max(Math.round(34 * d), Math.round(((capDp - WidgetKit2.HDR_DP - WidgetKit2.GAP_DP) * d - (weeks - 1) * gap) / weeks));
             WidgetKit.SYS_FONT = "system".equals(cfg.optString("face", "app"));
             Calendar c = (Calendar) first.clone();
             c.add(Calendar.DAY_OF_MONTH, i - lead);
@@ -58,7 +55,8 @@ public class CalMonthService extends RemoteViewsService {
             String key = String.format("%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
             boolean today = key.equals(WidgetKit2.todayKey());
             JSONArray evs = days.optJSONArray(key);
-            v.setImageViewBitmap(R.id.calCell, WidgetKit2.calCell(ctx, w, h, c.get(Calendar.DAY_OF_MONTH), in, today, evs, col, a));
+            int corner = i == (weeks - 1) * 7 ? 1 : i == weeks * 7 - 1 ? 2 : 0;
+            v.setImageViewBitmap(R.id.calCell, WidgetKit2.calCell(ctx, cfg, w, h, c.get(Calendar.DAY_OF_MONTH), in, today, evs, corner));
             Intent f = new Intent().putExtra("widgetOpen", "screen:cal:" + key);
             v.setOnClickFillInIntent(R.id.calCell, f);
             return v;
