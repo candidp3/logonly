@@ -414,7 +414,7 @@ public class WidgetKit {
         SYS_FONT = "system".equals(c.optString("face", "app"));
         RemoteViews v = new RemoteViews(ctx.getPackageName(), sq ? R.layout.widget_routine22 : wide ? R.layout.widget_routine4 : R.layout.widget_small);
         bg(ctx, v, c);
-        v.setImageViewResource(R.id.widgetBgImg, cornerRes(sq && !c.has("radius") ? WidgetKit2.withRadius(c, "20") : c));
+        v.setImageViewResource(R.id.widgetBgImg, cornerRes(sq ? (!c.has("radius") ? WidgetKit2.withRadius(c, "20") : WidgetKit2.noCapsule(c)) : c));
         if (!RoutineWidgetProvider.dark(ctx, c)) v.setInt(R.id.widgetBgImg, "setColorFilter", 0xFFF4F6F9);
         /* 투명도: 따로 정하지 않았으면 80% 진하기(살짝 비침) */
         if (!c.has("opacity")) v.setInt(R.id.widgetBgImg, "setImageAlpha", Math.round(80 * 2.55f));

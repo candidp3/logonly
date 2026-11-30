@@ -13604,6 +13604,11 @@ html.lgWQ .tplMake,html.lgWQ .tplLinks button[onclick^="tplEdit"]{display:none!i
 #viewCalendar .lgTopRow .lgCalTabs button{height:26px;font-size:13px}
 #viewCalendar:not(.lgSched) .lgTopRow{margin:-10px -18px 8px}
 
+/* 수치 입력 창: 버튼 셋이어도 창 안에 */
+:is(#dailyCareNumericModal,#oneOffLogModal,#sleepManualModal,#dailyCareDurationModal,#staticTableEditModal) .lifeActions>button:not(.hide){flex:1 1 0!important;min-width:0!important;padding-left:6px!important;padding-right:6px!important}
+:is(#dailyCareNumericModal,#oneOffLogModal,#sleepManualModal,#dailyCareDurationModal,#staticTableEditModal) .lifeActions>button:is(.lifeSave,.dailyCarePopupSave){flex:1.4 1 0!important}
+:is(#dailyCareNumericModal,#oneOffLogModal,#sleepManualModal,#dailyCareDurationModal,#staticTableEditModal) .lifeSheet{box-sizing:border-box}
+
 </style>
 <div id="obRoot" class="hide" role="dialog" aria-modal="true" aria-label="시작 안내">
   <div class="obTop">
@@ -19723,8 +19728,9 @@ function lgWgDayMap(evs){
         else{
           const p=dailyCareStoredPoint(x,k);val=p.recorded?rrFmtMetricDef(x,p.value):(x.type==='cumulative'?rrFmtMetricDef(x,0):'기록 없음');
           const g=rrMetricGoalDef(x);goal=g?rrFmtMetricDef(x,g):'';
-          if(x.type==='cumulative'){const qs=(Array.isArray(x.quickValues)?x.quickValues:[]).map(Number).filter(v=>v>0).slice(0,2);if(qs.length){kind='add';q=qs.map(v=>({l:'+'+formatDailyCareNumber(v),v}));}}
+          if(x.type==='cumulative'){const qs=(Array.isArray(x.quickValues)?x.quickValues:[]).map(Number).filter(v=>v!==0).sort((a,b)=>a-b).slice(-2);if(qs.length){kind='add';q=qs.map(v=>({l:(v>0?'+':'')+formatDailyCareNumber(v),v}));}}
         }
+        if(!q.length&&kind!=='check')q=[{l:'직접',p:1}];
         const n=lgWgIconName(x);if(n){need.push(n);}
         return {id:x.id,name:x.name,ic:n&&lgWgIco[n]?lgWgIco[n]:'',fg:pal.l,bg:pal.lt,fgD:pal.d,bgD:pal.dt,val,goal,kind,q};
       });

@@ -4,7 +4,7 @@
     android:layout_width="match_parent" android:layout_height="match_parent">
   <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/widgetBgImg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_r20" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="7dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:paddingEnd="2dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:paddingEnd="4dp">
       <GridView android:id="@+id/dcGrid" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:numColumns="3" android:horizontalSpacing="6dp" android:verticalSpacing="6dp" android:stretchMode="columnWidth" android:scrollbars="none" android:clipToPadding="true" />
       <ImageView android:id="@+id/dcEmpty" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" />
       <ImageView android:id="@+id/smallSync" android:layout_width="24dp" android:layout_height="24dp" android:paddingStart="6dp" android:src="@drawable/ic_w_refresh" />

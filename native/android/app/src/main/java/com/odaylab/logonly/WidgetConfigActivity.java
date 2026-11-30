@@ -161,7 +161,9 @@ public class WidgetConfigActivity extends Activity {
             c2.addView(small("글씨체"));
             c2.addView(chips("face", new String[]{"app", "system"}, new String[]{"앱 글씨체", "폰 글꼴"}, "app"));
             c2.addView(small("모서리"));
-            c2.addView(chips("radius", new String[]{"0", "6", "12", "20", "full"}, new String[]{"각지게", "살짝", "보통", "많이", "캡슐"}, square || kind == WidgetKit.KIND_CAL_MONTH || kind == WidgetKit.KIND_DC_BAR ? "20" : "full"));
+            boolean boxy = square || kind == WidgetKit.KIND_CAL_MONTH || kind == WidgetKit.KIND_DC_BAR;
+            c2.addView(boxy ? chips("radius", new String[]{"0", "6", "12", "20"}, new String[]{"각지게", "살짝", "보통", "많이"}, "20")
+                : chips("radius", new String[]{"0", "6", "12", "20", "full"}, new String[]{"각지게", "살짝", "보통", "많이", "캡슐"}, "full"));
         }
 
         TextView hint = new TextView(this);

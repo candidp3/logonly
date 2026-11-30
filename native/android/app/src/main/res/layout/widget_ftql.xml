@@ -4,19 +4,20 @@
     android:layout_width="match_parent" android:layout_height="match_parent">
   <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/widgetBgImg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_capsule" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="7dp" android:paddingEnd="10dp" android:paddingTop="7dp" android:paddingBottom="7dp">
-      <FrameLayout android:id="@+id/ftBtn" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="10dp">
+      <FrameLayout android:id="@+id/ftBtn" android:layout_width="wrap_content" android:layout_height="48dp">
         <ImageView android:id="@+id/ftBg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_capsule" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingStart="18dp" android:paddingEnd="18dp">
           <ImageView android:id="@+id/ftLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-          <ImageView android:id="@+id/ftMain" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" />
-          <Chronometer android:id="@+id/ftChrono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="20sp" android:textStyle="bold" android:fontFamily="@font/pretendard_semibold" android:includeFontPadding="false" android:layout_marginTop="2dp" android:visibility="gone" />
+          <ImageView android:id="@+id/ftMain" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" />
+          <Chronometer android:id="@+id/ftChrono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="17sp" android:textStyle="bold" android:fontFamily="@font/pretendard_semibold" android:includeFontPadding="false" android:layout_marginTop="1dp" android:visibility="gone" />
         </LinearLayout>
       </FrameLayout>
-      <FrameLayout android:id="@+id/qlBtn" android:layout_width="48dp" android:layout_height="match_parent" android:layout_marginStart="6dp">
+      <FrameLayout android:id="@+id/qlBtn" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginStart="8dp">
         <ImageView android:id="@+id/qlBg" android:layout_width="44dp" android:layout_height="44dp" android:layout_gravity="center" android:src="@drawable/widget_dot_fill" />
         <ImageView android:id="@+id/qlPlus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" />
       </FrameLayout>
+      <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
       <ImageView android:id="@+id/smallSync" android:layout_width="26dp" android:layout_height="20dp" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:src="@drawable/ic_w_refresh" android:scaleType="fitCenter" />
     </LinearLayout>
   </FrameLayout>

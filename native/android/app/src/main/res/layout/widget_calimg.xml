@@ -5,6 +5,6 @@
   <FrameLayout android:id="@+id/calMain" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/widgetBgImg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_r20" />
     <ImageView android:id="@+id/calImg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-    <ImageView android:id="@+id/smallSync" android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="top|end" android:padding="10dp" android:src="@drawable/ic_w_refresh" />
+    <ImageView android:id="@+id/smallSync" android:layout_width="30dp" android:layout_height="28dp" android:layout_gravity="top|end" android:layout_marginTop="9dp" android:layout_marginEnd="12dp" android:paddingStart="8dp" android:paddingEnd="4dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:scaleType="fitCenter" android:src="@drawable/ic_w_refresh" />
   </FrameLayout>
 </FrameLayout>

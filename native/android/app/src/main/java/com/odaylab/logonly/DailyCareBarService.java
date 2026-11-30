@@ -16,6 +16,10 @@ public class DailyCareBarService extends RemoteViewsService {
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
         return new F(getApplicationContext(), intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0));
     }
+    static int mix(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t), g = Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t), bl = Math.round((a & 255) * (1 - t) + (b & 255) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
     static class F implements RemoteViewsFactory {
         final Context ctx; final int id;
         JSONArray rows = new JSONArray(); JSONObject cfg = new JSONObject();
@@ -45,13 +49,16 @@ public class DailyCareBarService extends RemoteViewsService {
             JSONArray q = it.optJSONArray("q");
             int[][] b = {{R.id.dcB1, R.id.dcB1Bg, R.id.dcB1T}, {R.id.dcB2, R.id.dcB2Bg, R.id.dcB2T}};
             for (int k = 0; k < 2; k++) {
-                boolean on = "add".equals(kind) && q != null && k < q.length();
+                boolean on = q != null && k < q.length();
                 v.setViewVisibility(b[k][0], on ? View.VISIBLE : View.GONE);
                 if (!on) continue;
                 JSONObject qq = q.optJSONObject(k);
-                v.setInt(b[k][1], "setColorFilter", bg);
+                int box = dk ? 0xFF2A322F : 0xFFFFFFFF;
+                v.setInt(b[k][1], "setColorFilter", mix(box, fg, dk ? 0.30f : 0.16f));
                 v.setImageViewBitmap(b[k][2], WidgetKit.txt(ctx, 11f, true, fg, qq.optString("l"), 0));
-                Intent f = new Intent().putExtra("rid", it.optString("id")).putExtra("kind", "dcadd").putExtra("v", qq.optDouble("v", 1));
+                Intent f = qq.optInt("p") == 1
+                    ? new Intent().putExtra("rid", "__dc:" + it.optString("id")).putExtra("kind", "input")
+                    : new Intent().putExtra("rid", it.optString("id")).putExtra("kind", "dcadd").putExtra("v", qq.optDouble("v", 1));
                 v.setOnClickFillInIntent(b[k][0], f);
             }
             v.setOnClickFillInIntent(R.id.dcItem, new Intent().putExtra("rid", "__dc:" + it.optString("id")).putExtra("kind", "input"));
