@@ -137,10 +137,44 @@ public class WidgetConfigActivity extends Activity {
             c1.addView(sw);
         }
 
+        /* 데일리케어 4×1: 보일 항목 고르기 (아무것도 안 고르면 전부) */
+        if (kind == WidgetKit.KIND_DC_BAR) {
+            LinearLayout c1 = card(box, "보일 항목");
+            org.json.JSONArray dc = RoutineWidgetProvider.data(this).optJSONArray("dc");
+            final java.util.List<String> sel = new java.util.ArrayList<>();
+            org.json.JSONArray cur = cfg.optJSONArray("dcIds");
+            if (cur != null) for (int i = 0; i < cur.length(); i++) sel.add(cur.optString(i));
+            if (dc == null || dc.length() == 0) c1.addView(small("앱에서 데일리케어 항목을 먼저 만들어 주세요."));
+            else for (int i = 0; i < dc.length(); i++) {
+                org.json.JSONObject it = dc.optJSONObject(i); if (it == null) continue;
+                final String id = it.optString("id");
+                android.widget.CheckBox cb = new android.widget.CheckBox(this);
+                cb.setText(it.optString("name"));
+                cb.setTextColor(cText); cb.setTextSize(15);
+                cb.setPadding(dp(4), dp(8), 0, dp(8));
+                try { cb.setButtonTintList(ColorStateList.valueOf(cAcc)); } catch (Exception ignored) {}
+                cb.setChecked(sel.isEmpty() || sel.contains(id));
+                cb.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
+                    if (sel.isEmpty()) for (int k = 0; k < dc.length(); k++) sel.add(dc.optJSONObject(k).optString("id"));
+                    if (on && !sel.contains(id)) sel.add(id);
+                    if (!on) sel.remove(id);
+                    org.json.JSONArray a = new org.json.JSONArray();
+                    for (int k = 0; k < dc.length(); k++) { String x = dc.optJSONObject(k).optString("id"); if (sel.contains(x)) a.put(x); }
+                    put("dcIds", a.length() == dc.length() ? null : a);
+                    render();
+                });
+                c1.addView(cb);
+            }
+        }
+
         /* 카드 2: 모양 */
         LinearLayout c2 = card(box, "모양");
         c2.addView(small("테마"));
         c2.addView(chips("theme", new String[]{"system", "light", "dark"}, new String[]{"폰 설정 따라", "밝게", "어둡게"}, "system"));
+        if (kind != WidgetKit.KIND_TODAY && kind != WidgetKit.KIND_PROJECT_BAR) {
+            c2.addView(small("바탕색"));
+            c2.addView(chips("tone", new String[]{"plain", "tint"}, new String[]{"기본", "테마색 연하게"}, "plain"));
+        }
         c2.addView(small("글씨 크기"));
         c2.addView(chips("font", new String[]{"s", "m", "l"}, new String[]{"작게", "보통", "크게"}, "m"));
         final boolean capsule = kind != WidgetKit.KIND_TODAY && kind != WidgetKit.KIND_PROJECT_BAR;

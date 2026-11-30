@@ -84,7 +84,12 @@ public class WidgetKit {
     static void bg(Context ctx, RemoteViews v, JSONObject c) {
         int[] col = RoutineWidgetProvider.colors(ctx, c);
         int alpha = Math.max(0, Math.min(100, c.optInt("opacity", 100)));
-        v.setInt(R.id.widgetBgImg, "setColorFilter", col[0]);
+        int bgc = col[0];
+        if ("tint".equals(c.optString("tone"))) {
+            boolean dk = RoutineWidgetProvider.dark(ctx, c);
+            bgc = dk ? DailyCareBarService.mix(col[0], col[4], 0.16f) : DailyCareBarService.mix(0xFFFFFFFF, col[4], 0.10f);
+        }
+        v.setInt(R.id.widgetBgImg, "setColorFilter", bgc);
         v.setInt(R.id.widgetBgImg, "setImageAlpha", Math.round(alpha * 2.55f));
     }
     static int circleBg(Context ctx, JSONObject c) {

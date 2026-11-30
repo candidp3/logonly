@@ -24,7 +24,7 @@ public class DailyCareBarService extends RemoteViewsService {
         final Context ctx; final int id;
         JSONArray rows = new JSONArray(); JSONObject cfg = new JSONObject();
         F(Context c, int i) { ctx = c; id = i; }
-        void load() { cfg = RoutineWidgetProvider.cfg(ctx, id); JSONArray a = RoutineWidgetProvider.data(ctx).optJSONArray("dc"); rows = a == null ? new JSONArray() : a; }
+        void load() { cfg = RoutineWidgetProvider.cfg(ctx, id); rows = WidgetKit2.dcRows(ctx, cfg); }
         @Override public void onCreate() { load(); }
         @Override public void onDataSetChanged() { load(); }
         @Override public void onDestroy() {}

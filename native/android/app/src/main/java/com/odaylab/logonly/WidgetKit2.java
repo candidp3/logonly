@@ -167,7 +167,7 @@ public class WidgetKit2 {
         int[] col = RoutineWidgetProvider.colors(ctx, c);
         v.setInt(R.id.smallSync, "setColorFilter", col[2]);
         v.setOnClickPendingIntent(R.id.smallSync, sync(ctx, id, 11300));
-        JSONArray dc = RoutineWidgetProvider.data(ctx).optJSONArray("dc");
+        JSONArray dc = dcRows(ctx, c);
         if (WidgetKit.PREVIEW) {
             v.setViewVisibility(R.id.dcGrid, View.GONE);
             v.setViewVisibility(R.id.dcEmpty, View.VISIBLE);
@@ -181,6 +181,17 @@ public class WidgetKit2 {
         int fl = PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
         v.setPendingIntentTemplate(R.id.dcGrid, PendingIntent.getActivity(ctx, 11400 + id, tap, fl));
         return v;
+    }
+    /** 위젯 설정에서 고른 데일리케어 항목만 (안 골랐으면 전부) */
+    static JSONArray dcRows(Context ctx, JSONObject c) {
+        JSONArray a = RoutineWidgetProvider.data(ctx).optJSONArray("dc"), ids = c.optJSONArray("dcIds");
+        if (a == null) return new JSONArray();
+        if (ids == null || ids.length() == 0) return a;
+        java.util.Set<String> want = new java.util.HashSet<>();
+        for (int i = 0; i < ids.length(); i++) want.add(ids.optString(i));
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < a.length(); i++) { JSONObject it = a.optJSONObject(i); if (it != null && want.contains(it.optString("id"))) out.put(it); }
+        return out;
     }
     /** 상자 크기(px): {너비, 높이} */
     static int[] dcBoxSize(Context ctx, int id) {
