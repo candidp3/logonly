@@ -12,5 +12,5 @@
     android:description="@string/widget_desc"
     android:widgetCategory="home_screen"
     android:configure="com.odaylab.logonly.WidgetConfigActivity"
-    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:widgetFeatures="reconfigurable|configuration_optional|hide_from_picker"
     android:previewLayout="@layout/widget_routines" />

@@ -17594,6 +17594,7 @@ function lgAt(ts,fn){
           const slot=String(x.slot||'routine'),a=x.a,at=Number(x.at)||Date.now();
           if(a==='rcheck'){try{lgWidgetCheck(slot,x.date,at);}catch(e){}return;}
           if(a==='rcount'){try{lgWidgetCount(slot,x.date,at);}catch(e){}return;}
+          if(a==='dcadd'){try{lgWidgetDcAdd(slot,x.v,x.date,at);}catch(e){}return;}
           if(a==='tstart'){try{lgWidgetStart(slot,at);}catch(e){}return;}
           if(slot.startsWith('care:')){
             if(a==='stop')lgAt(at,()=>window.lgCareAction&&lgCareAction('stop',slot.slice(5)));
@@ -18079,6 +18080,7 @@ function lgWidgetCheck(id,date,at){
   const openFromWidget=()=>{
     try{
       const id=window.LogonlyWidget.takeOpen&&window.LogonlyWidget.takeOpen();if(!id)return;
+      if(id.startsWith('screen:cal:')){const k=id.slice(11);try{if(typeof closeAllLifeModals==='function')closeAllLifeModals();}catch(e){}try{if(localStorage.getItem('lgCalUse_v1')!=='0')localStorage.setItem('lgCalMode_v1','sched');}catch(e){}try{const d=parseDateKeyLocal(k);calendarCursor=new Date(d.getFullYear(),d.getMonth(),1);calendarSelectedKey=k;lifeNavigate('calendar');renderLifeCalendar();setTimeout(()=>{try{window.lgDayPop&&window.lgDayPop(k);}catch(e){}},300);}catch(e){}return;}
       if(id.startsWith('screen:')){const sc=id.slice(7);try{if(typeof closeAllLifeModals==='function')closeAllLifeModals();}catch(e){}try{lifeNavigate('today');}catch(e){}if(sc!=='today')setTimeout(()=>{try{tdsOpen(sc);}catch(e){}},250);try{window.scrollTo(0,0);}catch(e){}return;}
       try{if(typeof closeAllLifeModals==='function')closeAllLifeModals();}catch(e){}
       try{lifeNavigate('today');}catch(e){}
@@ -18450,6 +18452,7 @@ if(LG_WQ){
       try{const w=window.LogonlyWidget;w&&w.update(JSON.stringify(lgWidgetData()));}catch(e){}
       setTimeout(()=>window.LogonlyWQ&&LogonlyWQ.close(),150);return;
     }
+    if(window.__lgWqCustom){try{window.__lgWqCustom();}catch(e){}}else
     try{handleRoutineRowTap(null,LG_WQ.id);}catch(e){}
     setTimeout(()=>{opened=!!document.querySelector(openSel);if(!opened){try{lgWidgetSync();}catch(e){}setTimeout(()=>window.LogonlyWQ&&LogonlyWQ.close(),400);}},350);
   },450);
@@ -19605,6 +19608,102 @@ document.addEventListener('click',e=>{
   };
   /* 날짜 작은 창: 일정을 누르면 상세로 */
   const dp=lgDayPop;lgDayPop=function(k){const r=dp.apply(this,arguments);try{document.querySelectorAll('#lgDayPop .r').forEach(b=>{const m=/lgEvOpen\((\d+),'([^']+)',(\d+)\)/.exec(b.getAttribute('onclick')||'');if(m)b.setAttribute('onclick',`lgEvDetail(${m[1]},'${m[2]}',${m[3]})`);});}catch(e){}return r;};
+})();
+
+/* ===== 위젯 전체 (2026-11-30): 색 · 데일리케어 · 프리타임 · 일정 데이터 ===== */
+function lgWgPal(c){const p=THEME_PALETTES[c]||THEME_PALETTES.blue;return {l:p.light.base.gs,lt:p.light.base.gl,ld:p.light.base.gd,d:p.dark.base.gs,dt:p.dark.base.gl,dd:p.dark.base.gd};}
+function lgWgCycle(n){const cyc=typeof FT_CYC!=='undefined'?FT_CYC:['red','orange','yellow','green','aqua','blue','purple','pink','slate'];let s=cyc.indexOf(getThemeColor());if(s<0)s=0;return cyc[(s+n)%cyc.length];}
+function lgWgCalEvents(from,to){
+  const C=window.LogonlyCal;if(!C||!C.hasPerm||!C.hasPerm())return null;
+  try{if(localStorage.getItem('lgCalUse_v1')==='0')return null;}catch(e){}
+  let cals=[],list=[],P={sel:{},color:{},hideAcc:{}};
+  try{cals=JSON.parse(C.calendars()||'[]');}catch(e){}
+  try{list=JSON.parse(C.events(from,to)||'[]');}catch(e){}
+  try{P=Object.assign(P,JSON.parse(localStorage.getItem('lgCalPrefs_v1')||'{}'));P.sel=P.sel||{};P.color=P.color||{};P.hideAcc=P.hideAcc||{};}catch(e){}
+  const shown=id=>{const c=cals.find(x=>x.id===id);if(c&&(c.sync===false||P.hideAcc[c.account||'이 폰']))return false;const k=String(id);if(k in P.sel)return !!P.sel[k];return c?c.visible!==false:true;};
+  return list.filter(e=>shown(e.cal)).map(e=>({t:e.title||'(제목 없음)',b:e.begin,e:e.end,a:!!e.allDay,c:P.color[String(e.cal)]||e.color}));
+}
+function lgWgDayMap(evs){
+  const pad=n=>String(n).padStart(2,'0'),map={};
+  (evs||[]).forEach(e=>{
+    const days=[];
+    if(e.a){let t=e.b;const end=Math.max(e.e,e.b+1);while(t<end){const d=new Date(t);days.push(`${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`);t+=864e5;}}
+    else{const s=new Date(e.b);s.setHours(0,0,0,0);const endMs=Math.max(e.e-1,e.b);for(let d=new Date(s);d.getTime()<=endMs;d.setDate(d.getDate()+1))days.push(getLocalDateKey(d));}
+    days.forEach(k=>(map[k]=map[k]||[]).push(e));
+  });
+  Object.values(map).forEach(a=>a.sort((x,y)=>(y.a-x.a)||(x.b-y.b)));
+  return map;
+}
+(function(){
+  const base=lgWidgetData;
+  lgWidgetData=function(){
+    const d=base.apply(this,arguments);
+    try{
+      d.acc={rt:lgWgPal(getThemeColor()),ft:lgWgPal(lgWgCycle(1)),ql:lgWgPal(lgWgCycle(2)),cal:lgWgPal(lgWgCycle(3))};
+      /* 프리타임: 재는 중인지 */
+      if(d.timer){const r=loadLifeRoutines().find(x=>x.id===d.timer.rid);d.timer.free=!!(r&&r.block==='free');}
+      /* 데일리케어: 앱 TODAY와 같은 항목 · 순서 · 색 · 빠른 버튼 */
+      const k=lifeLogKey(),order=normalizedDailyCareTodayOrder();
+      const defs=loadDailyCareDefinitions().map(normalizeDailyCareDefinition).filter(x=>x.enabled!==false&&!x.oneOff)
+        .sort((a,b)=>{const ia=order.indexOf(String(a.id)),ib=order.indexOf(String(b.id));return (ia<0?999:ia)-(ib<0?999:ib);});
+      const cyc=typeof DC_CYCLE!=='undefined'?DC_CYCLE:['red','orange','yellow','green','aqua','blue','purple','pink','slate'];
+      let st=cyc.indexOf(getThemeColor());if(st<0)st=0;
+      const need=[];
+      d.dc=defs.map((x,i)=>{
+        const col=cyc.includes(x.color)?x.color:cyc[(st+i)%cyc.length],pal=lgWgPal(col);
+        const raw=Number(dailyCareNumericValue(k,x.id))||0;let val='',goal='',kind='pop',q=[];
+        if(x.special==='check'){val=raw>0?'했어요 ✓':'아직';kind='check';}
+        else if(x.special==='memo'){const a=oneOffLogsOn(k,'dm_'+x.id);val=a.length?String((a[a.length-1].x||{}).memo||'기록함').replace(/\s+/g,' '):'기록 없음';}
+        else if(typeof lgIsMood==='function'&&lgIsMood(x)){val=raw?`${raw}단계`:'기록 없음';}
+        else{
+          const p=dailyCareStoredPoint(x,k);val=p.recorded?rrFmtMetricDef(x,p.value):(x.type==='cumulative'?rrFmtMetricDef(x,0):'기록 없음');
+          const g=rrMetricGoalDef(x);goal=g?rrFmtMetricDef(x,g):'';
+          if(x.type==='cumulative'){const qs=(Array.isArray(x.quickValues)?x.quickValues:[]).map(Number).filter(v=>v>0).slice(0,2);if(qs.length){kind='add';q=qs.map(v=>({l:'+'+formatDailyCareNumber(v),v}));}}
+        }
+        const n=lgWgIconName(x);if(n){need.push(n);}
+        return {id:x.id,name:x.name,ic:n&&lgWgIco[n]?lgWgIco[n]:'',fg:pal.l,bg:pal.lt,fgD:pal.d,bgD:pal.dt,val,goal,kind,q};
+      });
+      lgWgPrepIcons([...new Set(need)]);
+      /* 일정: 오늘 · 내일 · 이번 달 앞뒤 */
+      const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+      const evs=lgWgCalEvents(new Date(y,m-1,1).getTime()-7*864e5,new Date(y,m+2,1).getTime()+7*864e5);
+      if(evs){
+        const map=lgWgDayMap(evs),t=new Date(now),tm=new Date(now);tm.setDate(tm.getDate()+1);
+        const pick=a=>(a||[]).slice(0,8).map(e=>({t:e.t,a:e.a,c:e.c,h:e.a?'':`${String(new Date(e.b).getHours()).padStart(2,'0')}:${String(new Date(e.b).getMinutes()).padStart(2,'0')}`,b:e.b}));
+        const days={};Object.keys(map).forEach(kk=>{days[kk]=map[kk].slice(0,4).map(e=>({t:e.t,a:e.a,c:e.c}));});
+        d.cal={on:true,today:pick(map[getLocalDateKey(t)]),tomorrow:pick(map[getLocalDateKey(tm)]),days};
+      }else d.cal={on:false};
+    }catch(e){console.warn(e);}
+    return d;
+  };
+})();
+/* 위젯 버튼: 데일리케어 더하기 (앱이 꺼져 있을 때 눌러 둔 것) */
+function lgWidgetDcAdd(id,v,date,at){try{adjustDailyCareForDate(date||lifeLogKey(),id,Number(v)||0);renderCustomDailyCare();}catch(e){}}
+/* 위젯 기록창: 프리타임 · 퀵로그 · 데일리케어 · 새 일정 */
+(function(){
+  if(typeof LG_WQ==='undefined'||!LG_WQ)return;
+  const id=LG_WQ.id||'';
+  if(!/^__(ft|ql|dc:|ev)/.test(id))return;
+  const go=()=>{
+    try{
+      if(id==='__ft'){
+        const t=loadActivityTimer();const tr=t&&t.startedAt&&loadLifeRoutines().find(r=>r.id===t.routineId&&r.block==='free');
+        if(tr){handleRoutineRowTap(null,tr.id);return;}
+        const rs=loadLifeRoutines().filter(r=>r.block==='free'&&r.enabled!==false);
+        showRoutineActionSheet('FREE TIME',rs.map(r=>({label:r.name,run:()=>setTimeout(()=>handleRoutineRowTap(null,r.id),60)})).concat([{label:'닫기',run:()=>{}}]));
+      }else if(id==='__ql'){
+        const defs=loadOneOffDefinitions().filter(x=>x.hidden!==true&&!String(x.id).startsWith('rl_')&&!String(x.id).startsWith('dm_'));
+        showRoutineActionSheet('QUICK LOG',defs.map(x=>({label:x.name,run:()=>setTimeout(()=>openOneOffQuick(x.id),60)})).concat([{label:'닫기',run:()=>{}}]));
+      }else if(id.startsWith('__dc:')){
+        const did=id.slice(5),x=normalizeDailyCareDefinition(loadDailyCareDefinitions().find(z=>z.id===did)||{});
+        if(x.special==='check'){dcCheckToggle(did);setTimeout(()=>{try{lgWidgetSync();}catch(e){}window.LogonlyWQ&&LogonlyWQ.close();},300);return;}
+        if(x.special==='memo'){openOneOffQuick('dm_'+did);return;}
+        if(x.type==='duration'){openCustomDailyCareDurationModal(did);return;}
+        openCustomDailyCareNumericPopup(did);
+      }else if(id==='__ev'){lgEvOpen(null,getLocalDateKey(new Date()));}
+    }catch(e){console.warn(e);}
+  };
+  window.__lgWqCustom=go;
 })();
 
 </script>

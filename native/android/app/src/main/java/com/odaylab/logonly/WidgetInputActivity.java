@@ -50,6 +50,12 @@ public class WidgetInputActivity extends Activity {
             finish(); overridePendingTransition(0, 0);
             return;
         }
+        if ("dcadd".equals(kind)) {
+            /* 데일리케어 상자의 +버튼: 창 없이 바로 더함 */
+            dcAdd(this, rid, getIntent().getDoubleExtra("v", 1));
+            finish(); overridePendingTransition(0, 0);
+            return;
+        }
         wv = new WebView(this);
         wv.setBackgroundColor(Color.TRANSPARENT);
         WebSettings s = wv.getSettings();
@@ -103,6 +109,7 @@ public class WidgetInputActivity extends Activity {
             @JavascriptInterface
             public String takeOpen() { return ""; }
         }, "LogonlyWidget");
+        try { wv.addJavascriptInterface(new CalendarBridge(this), "LogonlyCal"); } catch (Exception ignored) {}
         android.widget.FrameLayout box = new android.widget.FrameLayout(this);
         box.addView(wv, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(box);
@@ -114,6 +121,33 @@ public class WidgetInputActivity extends Activity {
             return androidx.core.view.WindowInsetsCompat.CONSUMED;
         });
         wv.loadUrl("https://localhost/index.html?wq=" + Uri.encode(rid));
+    }
+
+    static void dcAdd(android.content.Context ctx, String id, double v) {
+        try {
+            SharedPreferences wp = ctx.getSharedPreferences(RoutineWidgetProvider.PREFS, MODE_PRIVATE);
+            org.json.JSONObject data = RoutineWidgetProvider.data(ctx);
+            org.json.JSONArray dc = data.optJSONArray("dc");
+            if (dc != null) for (int i = 0; i < dc.length(); i++) {
+                org.json.JSONObject it = dc.optJSONObject(i);
+                if (it == null || !id.equals(it.optString("id"))) continue;
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(-?[0-9]+(?:\\.[0-9]+)?)(.*)$").matcher(it.optString("val").replace(",", ""));
+                double cur = 0; String unit = "";
+                if (m.find()) { cur = Double.parseDouble(m.group(1)); unit = m.group(2); }
+                double nv = Math.round((cur + v) * 100) / 100.0;
+                String ns = new java.text.DecimalFormat("#,##0.##").format(nv);
+                it.put("val", ns + unit);
+            }
+            wp.edit().putString(RoutineWidgetProvider.KEY_DATA, data.toString()).apply();
+            SharedPreferences p = ctx.getSharedPreferences(TimerActionReceiver.PREFS, MODE_PRIVATE);
+            org.json.JSONArray arr;
+            try { arr = new org.json.JSONArray(p.getString(TimerActionReceiver.KEY_PENDING, "[]")); } catch (Exception e) { arr = new org.json.JSONArray(); }
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("a", "dcadd"); o.put("slot", id); o.put("v", v); o.put("date", RoutineWidgetProvider.todayKey(ctx)); o.put("at", System.currentTimeMillis());
+            arr.put(o);
+            p.edit().putString(TimerActionReceiver.KEY_PENDING, arr.toString()).apply();
+        } catch (Exception ignored) {}
+        WidgetKit.refreshAll(ctx);
     }
 
     static String mime(String p) {

@@ -95,18 +95,19 @@ public class WidgetConfigActivity extends Activity {
         sg.setCornerRadius(dp(22));
         stage.setBackground(sg);
         stage.setClipToOutline(true);
-        int ph = kind == WidgetKit.KIND_TODAY ? 360 : kind == WidgetKit.KIND_SMALL ? 96 : 84;
+        final boolean twoCol = kind == WidgetKit.KIND_SMALL || kind == WidgetKit.KIND_FTQL || kind == WidgetKit.KIND_CAL_SMALL || kind == WidgetKit.KIND_ROUTINE_SQ || kind == WidgetKit.KIND_CAL_SQ;
+        final boolean square = kind == WidgetKit.KIND_ROUTINE_SQ || kind == WidgetKit.KIND_CAL_SQ;
+        int ph = kind == WidgetKit.KIND_TODAY ? 360 : kind == WidgetKit.KIND_CAL_MONTH ? 420 : square ? 180 : twoCol ? 96 : 84;
         stage.setPadding(dp(18), dp(kind == WidgetKit.KIND_TODAY ? 18 : 28), dp(18), dp(kind == WidgetKit.KIND_TODAY ? 18 : 28));
         preview = new FrameLayout(this);
-        int pw = kind == WidgetKit.KIND_SMALL ? dp(240) : ViewGroup.LayoutParams.MATCH_PARENT;
-        if (kind == WidgetKit.KIND_SMALL || kind == WidgetKit.KIND_ROUTINE_BAR) {
-            if (kind == WidgetKit.KIND_ROUTINE_BAR) pw = ViewGroup.LayoutParams.MATCH_PARENT;
+        int pw = twoCol ? dp(square ? 180 : 240) : ViewGroup.LayoutParams.MATCH_PARENT;
+        if (kind != WidgetKit.KIND_TODAY && kind != WidgetKit.KIND_PROJECT_BAR) {
             /* 미리보기를 실제 위젯 칸 크기와 같게 */
             try {
                 android.os.Bundle op = android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetOptions(widgetId);
                 int hh = op.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0), ww = op.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
                 if (hh > 0) ph = hh;
-                if (ww > 0 && kind == WidgetKit.KIND_SMALL) pw = dp(ww); /* 4×1은 화면 너비에 맞춤 (넘치면 양쪽이 잘려서) */
+                if (ww > 0 && twoCol) pw = dp(ww); /* 4×1은 화면 너비에 맞춤 (넘치면 양쪽이 잘려서) */
             } catch (Exception ignored) {}
         }
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(pw, dp(ph));
@@ -142,7 +143,7 @@ public class WidgetConfigActivity extends Activity {
         c2.addView(chips("theme", new String[]{"system", "light", "dark"}, new String[]{"폰 설정 따라", "밝게", "어둡게"}, "system"));
         c2.addView(small("글씨 크기"));
         c2.addView(chips("font", new String[]{"s", "m", "l"}, new String[]{"작게", "보통", "크게"}, "m"));
-        final boolean capsule = kind == WidgetKit.KIND_SMALL || kind == WidgetKit.KIND_ROUTINE_BAR;
+        final boolean capsule = kind != WidgetKit.KIND_TODAY && kind != WidgetKit.KIND_PROJECT_BAR;
         final int opDef = capsule ? 80 : 100;
         final TextView opLabel = small("배경 진하기 · " + cfg.optInt("opacity", opDef) + "%");
         c2.addView(opLabel);
@@ -160,11 +161,16 @@ public class WidgetConfigActivity extends Activity {
             c2.addView(small("글씨체"));
             c2.addView(chips("face", new String[]{"app", "system"}, new String[]{"앱 글씨체", "폰 글꼴"}, "app"));
             c2.addView(small("모서리"));
-            c2.addView(chips("radius", new String[]{"0", "6", "12", "20", "full"}, new String[]{"각지게", "살짝", "보통", "많이", "캡슐"}, "full"));
+            c2.addView(chips("radius", new String[]{"0", "6", "12", "20", "full"}, new String[]{"각지게", "살짝", "보통", "많이", "캡슐"}, square || kind == WidgetKit.KIND_CAL_MONTH || kind == WidgetKit.KIND_DC_BAR ? "20" : "full"));
         }
 
         TextView hint = new TextView(this);
-        hint.setText(kind == WidgetKit.KIND_ROUTINE_BAR
+        hint.setText(kind == WidgetKit.KIND_ROUTINE_SQ ? "버튼으로 바로 기록하고, 아래 목록은 밀어서 봐요."
+            : kind == WidgetKit.KIND_FTQL ? "왼쪽은 FREE TIME 시작 · 종료, + 는 퀵로그 기록이에요."
+            : kind == WidgetKit.KIND_DC_BAR ? "+ 버튼은 바로 더해지고, 상자를 누르면 기록창이 떠요. 위아래로 밀면 다음 항목이에요."
+            : kind == WidgetKit.KIND_CAL_SMALL || kind == WidgetKit.KIND_CAL_SQ || kind == WidgetKit.KIND_CAL_BAR ? "누르면 앱 달력이 열려요."
+            : kind == WidgetKit.KIND_CAL_MONTH ? "날짜를 누르면 그날 일정이, + 를 누르면 새 일정 창이 떠요."
+            : kind == WidgetKit.KIND_ROUTINE_BAR
             ? "왼쪽 버튼으로 바로 기록해요. 오른쪽 목록은 밀어서 볼 수 있고, 체크 루틴은 누르면 바로 체크, 그 밖은 기록창이 떠요. 위젯을 누르면 TODAY가 열려요."
             : kind == WidgetKit.KIND_SMALL
             ? "오른쪽 버튼으로 바로 기록해요(체크 · +1 · 타이머 시작/종료). 루틴 이름이나 위젯을 누르면 TODAY가 열려요."
@@ -274,6 +280,7 @@ public class WidgetConfigActivity extends Activity {
             float dd = getResources().getDisplayMetrics().density;
             int pwPx = preview.getWidth() > 0 ? preview.getWidth() : getResources().getDisplayMetrics().widthPixels - dp(76);
             WidgetKit.PREVIEW_W_DP = Math.round(pwPx / dd);
+            WidgetKit.PREVIEW_SQ = kind == WidgetKit.KIND_ROUTINE_SQ;
             android.widget.RemoteViews rv = kind == WidgetKit.KIND_TODAY
                 ? RoutineWidgetProvider.build(this, widgetId, cfg, true)
                 : WidgetKit.buildSimple(this, widgetId, cfg, kind);

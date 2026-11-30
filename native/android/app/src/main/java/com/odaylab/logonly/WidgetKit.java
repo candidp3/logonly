@@ -22,7 +22,7 @@ import java.util.Calendar;
 
 /** 위젯 4종이 함께 쓰는 것 (2026-11-24) */
 public class WidgetKit {
-    static final int KIND_TODAY = 0, KIND_SMALL = 1, KIND_ROUTINE_BAR = 2, KIND_PROJECT_BAR = 3;
+    static final int KIND_TODAY = 0, KIND_SMALL = 1, KIND_ROUTINE_BAR = 2, KIND_PROJECT_BAR = 3, KIND_ROUTINE_SQ = 4, KIND_FTQL = 5, KIND_DC_BAR = 6, KIND_CAL_SMALL = 7, KIND_CAL_SQ = 8, KIND_CAL_BAR = 9, KIND_CAL_MONTH = 10;
 
     static int kindOf(Context ctx, int widgetId) {
         try {
@@ -31,10 +31,18 @@ public class WidgetKit {
             if (c.endsWith("RoutineSmallWidget")) return KIND_SMALL;
             if (c.endsWith("RoutineBarWidget")) return KIND_ROUTINE_BAR;
             if (c.endsWith("ProjectBarWidget")) return KIND_PROJECT_BAR;
+            if (c.endsWith("RoutineSqWidget")) return KIND_ROUTINE_SQ;
+            if (c.endsWith("FtQlWidget")) return KIND_FTQL;
+            if (c.endsWith("DailyCareBarWidget")) return KIND_DC_BAR;
+            if (c.endsWith("CalSmallWidget")) return KIND_CAL_SMALL;
+            if (c.endsWith("CalSqWidget")) return KIND_CAL_SQ;
+            if (c.endsWith("CalBarWidget")) return KIND_CAL_BAR;
+            if (c.endsWith("CalMonthWidget")) return KIND_CAL_MONTH;
         } catch (Exception ignored) {}
         return KIND_TODAY;
     }
     static String kindName(int k) {
+        if (k >= KIND_ROUTINE_SQ) return new String[]{"루틴 2×2", "프리타임 · 퀵로그 2×1", "데일리케어 4×1", "일정 2×1", "일정 2×2", "일정 4×1", "일정 달력 4×5"}[k - KIND_ROUTINE_SQ];
         return k == KIND_SMALL ? "루틴 2×1" : k == KIND_ROUTINE_BAR ? "루틴 4×1" : k == KIND_PROJECT_BAR ? "프로젝트 4×1" : "투데이 4×4";
     }
 
@@ -114,11 +122,13 @@ public class WidgetKit {
     static void refreshAll(Context ctx) {
         RoutineWidgetProvider.refresh(ctx);
         AppWidgetManager m = AppWidgetManager.getInstance(ctx);
-        for (Class<?> cls : new Class<?>[]{RoutineSmallWidget.class, RoutineBarWidget.class, ProjectBarWidget.class}) {
+        for (Class<?> cls : new Class<?>[]{RoutineSmallWidget.class, RoutineBarWidget.class, ProjectBarWidget.class, RoutineSqWidget.class, FtQlWidget.class, DailyCareBarWidget.class, CalSmallWidget.class, CalSqWidget.class, CalBarWidget.class, CalMonthWidget.class}) {
             int[] ids = m.getAppWidgetIds(new ComponentName(ctx, cls));
             if (ids == null) continue;
             for (int id : ids) m.updateAppWidget(id, buildSimple(ctx, id, RoutineWidgetProvider.cfg(ctx, id), kindOf(ctx, id)));
-            if (cls == RoutineBarWidget.class && ids.length > 0) m.notifyAppWidgetViewDataChanged(ids, R.id.barList);
+            if ((cls == RoutineBarWidget.class || cls == RoutineSqWidget.class) && ids.length > 0) m.notifyAppWidgetViewDataChanged(ids, R.id.barList);
+            if (cls == DailyCareBarWidget.class && ids.length > 0) m.notifyAppWidgetViewDataChanged(ids, R.id.dcGrid);
+            if (cls == CalMonthWidget.class && ids.length > 0) m.notifyAppWidgetViewDataChanged(ids, R.id.calGrid);
         }
     }
 
@@ -130,6 +140,13 @@ public class WidgetKit {
         float[] sz = RoutineWidgetProvider.sizes(c);
         if (kind == KIND_SMALL) return buildSmall(ctx, widgetId, c);
         if (kind == KIND_ROUTINE_BAR) return buildRoutine(ctx, widgetId, c, true);
+        if (kind == KIND_ROUTINE_SQ) return buildRoutine(ctx, widgetId, c, true, true);
+        if (kind == KIND_FTQL) return WidgetKit2.ftql(ctx, widgetId, c);
+        if (kind == KIND_DC_BAR) return WidgetKit2.dcBar(ctx, widgetId, c);
+        if (kind == KIND_CAL_SMALL) return WidgetKit2.cal21(ctx, widgetId, c);
+        if (kind == KIND_CAL_SQ) return WidgetKit2.calImg(ctx, widgetId, c, false);
+        if (kind == KIND_CAL_BAR) return WidgetKit2.calImg(ctx, widgetId, c, true);
+        if (kind == KIND_CAL_MONTH) return WidgetKit2.cal45(ctx, widgetId, c);
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_bar);
         bg(ctx, v, c);
         v.setTextColor(R.id.barTitle, col[2]);
@@ -318,6 +335,7 @@ public class WidgetKit {
     /** 4×1: 오른쪽 목록 글씨 너비 */
     static int listW(Context ctx, int widgetId) {
         int wDp = widthDp(ctx, widgetId, 330);
+        if (!PREVIEW && kindOf(ctx, widgetId) == KIND_ROUTINE_SQ || PREVIEW && PREVIEW_SQ) return Math.round((wDp - 28 - 22 - 2) * ctx.getResources().getDisplayMetrics().density);
         float right = (wDp - 24 - 16 - 25) * 9f / 20f;
         return Math.round((right - 22 - 2) * ctx.getResources().getDisplayMetrics().density);
     }
@@ -362,6 +380,7 @@ public class WidgetKit {
     /** 위젯 설정 미리보기에서 그릴 때 true (목록을 그림 한 장으로) */
     static boolean PREVIEW = false;
     static int PREVIEW_W_DP = 0;
+    static boolean PREVIEW_SQ = false;
     static RemoteViews withList(Context ctx, RemoteViews v, int widgetId, JSONObject c, int[] col) {
         if (PREVIEW) {
             /* 미리보기: 실제 목록 대신 같은 모양의 그림 (설정 화면에서 목록 연결이 깨지지 않게) */
@@ -386,15 +405,16 @@ public class WidgetKit {
     static RemoteViews buildSmall(Context ctx, int widgetId, JSONObject c) { return buildRoutine(ctx, widgetId, c, false); }
 
     /** 2×1 ROUTINE · 4×1 ROUTINE (wide: 오른쪽에 남은 루틴 목록) */
-    static RemoteViews buildRoutine(Context ctx, int widgetId, JSONObject c, boolean wide) {
-        Class<?> rc = wide ? RoutineBarWidget.class : RoutineSmallWidget.class;
+    static RemoteViews buildRoutine(Context ctx, int widgetId, JSONObject c, boolean wide) { return buildRoutine(ctx, widgetId, c, wide, false); }
+    static RemoteViews buildRoutine(Context ctx, int widgetId, JSONObject c, boolean wide, boolean sq) {
+        Class<?> rc = sq ? RoutineSqWidget.class : wide ? RoutineBarWidget.class : RoutineSmallWidget.class;
         int[] col = RoutineWidgetProvider.colors(ctx, c);
         int[] tn = tint(ctx, c);
         float big = "s".equals(c.optString("font", "m")) ? 17f : "l".equals(c.optString("font", "m")) ? 21f : 19f;
         SYS_FONT = "system".equals(c.optString("face", "app"));
-        RemoteViews v = new RemoteViews(ctx.getPackageName(), wide ? R.layout.widget_routine4 : R.layout.widget_small);
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), sq ? R.layout.widget_routine22 : wide ? R.layout.widget_routine4 : R.layout.widget_small);
         bg(ctx, v, c);
-        v.setImageViewResource(R.id.widgetBgImg, cornerRes(c));
+        v.setImageViewResource(R.id.widgetBgImg, cornerRes(sq && !c.has("radius") ? WidgetKit2.withRadius(c, "20") : c));
         if (!RoutineWidgetProvider.dark(ctx, c)) v.setInt(R.id.widgetBgImg, "setColorFilter", 0xFFF4F6F9);
         /* 투명도: 따로 정하지 않았으면 80% 진하기(살짝 비침) */
         if (!c.has("opacity")) v.setInt(R.id.widgetBgImg, "setImageAlpha", Math.round(80 * 2.55f));
@@ -406,10 +426,10 @@ public class WidgetKit {
                 /* 캡슐 높이 고정: 2×1은 칸의 70%, 4×1은 73% — 홈 화면 배열(4×5 → 4×6 등)을 바꿔도 같은 크기
                    기준 칸 높이는 지금까지 본 가장 큰 칸 높이로 한 번 정해 두고 계속 씀 */
                 SharedPreferences sp = ctx.getSharedPreferences(RoutineWidgetProvider.PREFS, Context.MODE_PRIVATE);
-                String rk = wide ? "capRefBar" : "capRefSmall";
+                String rk = sq ? "capRefSq" : wide ? "capRefBar" : "capRefSmall";
                 int ref = sp.getInt(rk, 0);
                 if (hDp > ref) { ref = hDp; sp.edit().putInt(rk, ref).apply(); }
-                int capDp = Math.min(hDp, Math.max(52, Math.round(ref * (wide ? 0.80f : 0.70f))));
+                int capDp = Math.min(hDp, Math.max(52, Math.round(ref * (sq ? 0.85f : wide ? 0.85f : 0.70f))));
                 int padDp = Math.max(0, (hDp - capDp) / 2);
                 int px = Math.round(padDp * ctx.getResources().getDisplayMetrics().density);
                 v.setViewPadding(R.id.smallRoot, 0, px, 0, px);
@@ -423,7 +443,7 @@ public class WidgetKit {
         v.setViewVisibility(R.id.smallNameImg, View.VISIBLE);
         v.setViewVisibility(R.id.smallBtnIc, View.GONE);
         v.setViewVisibility(R.id.smallBtnTextImg, View.GONE);
-        int nameW = wide ? leftW(ctx, widgetId) : textW(ctx, widgetId);
+        int nameW = sq ? Math.round((widthDp(ctx, widgetId, 170) - 28 - 44 - 4) * ctx.getResources().getDisplayMetrics().density) : wide ? leftW(ctx, widgetId) : textW(ctx, widgetId);
         /* 윗줄(시간대 이름)을 누르면 새로고침: 앱의 최신 기록으로 위젯을 다시 그림 */
         v.setOnClickPendingIntent(R.id.smallTitleImg, input(ctx, "__sync", (wide ? 9700 : 9100) + widgetId));
         /* 동기화 버튼 */

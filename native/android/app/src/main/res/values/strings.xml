@@ -8,4 +8,11 @@
     <string name="widget_small_desc">지금 할 루틴 하나를 바로 체크</string>
     <string name="widget_routine_bar_desc">지금 할 루틴 + FREE TIME · PROJECTS · QUICK LOG 바로가기</string>
     <string name="widget_project_bar_desc">진행 중 프로젝트 + 루틴 · FREE TIME · QUICK LOG 바로가기</string>
+    <string name="wd_rsq">지금 시간대의 루틴과 남은 루틴</string>
+    <string name="wd_ftql">FREE TIME 시작 · 퀵로그 기록</string>
+    <string name="wd_dc">데일리케어 항목을 바로 기록</string>
+    <string name="wd_cs">오늘 일정과 다음 일정</string>
+    <string name="wd_csq">오늘 · 내일 일정</string>
+    <string name="wd_cb">오늘 · 내일 일정</string>
+    <string name="wd_cm">한 달 일정</string>
 </resources>

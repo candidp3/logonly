@@ -9,5 +9,5 @@
     android:previewLayout="@layout/widget_bar"
     android:description="@string/widget_project_bar_desc"
     android:configure="com.odaylab.logonly.WidgetConfigActivity"
-    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:widgetFeatures="reconfigurable|configuration_optional|hide_from_picker"
     android:widgetCategory="home_screen" />

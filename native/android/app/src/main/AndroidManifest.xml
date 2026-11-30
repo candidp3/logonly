@@ -32,6 +32,38 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_project_bar_info" />
         </receiver>
+        <receiver android:name=".RoutineSqWidget" android:exported="false" android:label="로그온리 · 루틴 2×2">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_routine_sq_info" />
+        </receiver>
+        <receiver android:name=".FtQlWidget" android:exported="false" android:label="로그온리 · 프리타임 · 퀵로그 2×1">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ftql_info" />
+        </receiver>
+        <receiver android:name=".DailyCareBarWidget" android:exported="false" android:label="로그온리 · 데일리케어 4×1">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_dc_bar_info" />
+        </receiver>
+        <receiver android:name=".CalSmallWidget" android:exported="false" android:label="로그온리 · 일정 2×1">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cal_small_info" />
+        </receiver>
+        <receiver android:name=".CalSqWidget" android:exported="false" android:label="로그온리 · 일정 2×2">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cal_sq_info" />
+        </receiver>
+        <receiver android:name=".CalBarWidget" android:exported="false" android:label="로그온리 · 일정 4×1">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cal_bar_info" />
+        </receiver>
+        <receiver android:name=".CalMonthWidget" android:exported="false" android:label="로그온리 · 일정 달력 4×5">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /><action android:name="com.odaylab.logonly.CAL_NAV" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cal_month_info" />
+        </receiver>
+        <service android:name=".DailyCareBarService" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <service android:name=".CalMonthService" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
         <service android:name=".RoutineWidgetService" android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
         <service android:name=".RoutineBarService" android:exported="false"

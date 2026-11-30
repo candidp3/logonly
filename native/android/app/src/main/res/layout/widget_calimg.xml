@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 일정 2×2 · 4×1: 바탕 + 그림 한 장 + 새로고침 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/smallRoot"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+  <FrameLayout android:id="@+id/calMain" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widgetBgImg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_r20" />
+    <ImageView android:id="@+id/calImg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    <ImageView android:id="@+id/smallSync" android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="top|end" android:padding="10dp" android:src="@drawable/ic_w_refresh" />
+  </FrameLayout>
+</FrameLayout>

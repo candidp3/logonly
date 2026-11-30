@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 프리타임 · 퀵로그 2×1 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/smallRoot"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+  <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widgetBgImg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_capsule" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp">
+      <FrameLayout android:id="@+id/ftBtn" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+        <ImageView android:id="@+id/ftBg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_capsule" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center">
+          <ImageView android:id="@+id/ftLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+          <ImageView android:id="@+id/ftMain" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" />
+          <Chronometer android:id="@+id/ftChrono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:includeFontPadding="false" android:visibility="gone" />
+        </LinearLayout>
+      </FrameLayout>
+      <FrameLayout android:id="@+id/qlBtn" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="7dp">
+        <ImageView android:id="@+id/qlBg" android:layout_width="48dp" android:layout_height="match_parent" android:scaleType="fitCenter" android:adjustViewBounds="true" android:src="@drawable/widget_dot_fill" />
+        <ImageView android:id="@+id/qlPlus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" />
+      </FrameLayout>
+      <ImageView android:id="@+id/smallSync" android:layout_width="22dp" android:layout_height="22dp" android:paddingStart="5dp" android:src="@drawable/ic_w_refresh" />
+    </LinearLayout>
+  </FrameLayout>
+</FrameLayout>
