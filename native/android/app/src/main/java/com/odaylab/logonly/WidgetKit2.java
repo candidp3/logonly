@@ -82,7 +82,7 @@ public class WidgetKit2 {
         Paint pb = new Paint(Paint.ANTI_ALIAS_FLAG); pb.setColor(bg);
         cv.drawRoundRect(new RectF(0, 0, w, h), radius, radius, pb);
         Calendar now = Calendar.getInstance();
-        android.text.TextPaint a = p(ctx, 11f, false, fg), n = p(ctx, month ? 21f : 17f, true, fg), m = p(ctx, 10.5f, false, fg);
+        android.text.TextPaint a = p(ctx, 12f, false, fg), n = p(ctx, month ? 21f : 18f, true, fg), m = p(ctx, 11f, false, fg);
         a.setTextAlign(Paint.Align.CENTER); n.setTextAlign(Paint.Align.CENTER); m.setTextAlign(Paint.Align.CENTER);
         String wd = WK[now.get(Calendar.DAY_OF_WEEK) - 1], dd = String.valueOf(now.get(Calendar.DAY_OF_MONTH)), mm = (now.get(Calendar.MONTH) + 1) + "월";
         float ha = a.getFontMetrics().descent - a.getFontMetrics().ascent, hn = n.getFontMetrics().descent - n.getFontMetrics().ascent, hm = month ? m.getFontMetrics().descent - m.getFontMetrics().ascent : 0;
@@ -130,26 +130,29 @@ public class WidgetKit2 {
         v.setInt(R.id.ftBg, "setColorFilter", run ? ft[0] : ft[1]);
         int fg = run ? (dk ? 0xFF14201B : 0xFFFFFFFF) : ft[2];
         if (run) {
-            v.setImageViewBitmap(R.id.ftLabel, WidgetKit.txt(ctx, 10.5f, false, fg, WidgetKit2.cut(tm.optString("name"), 10) + " · 재는 중", 0));
+            v.setImageViewBitmap(R.id.ftLabel, WidgetKit.txt(ctx, 13f, false, fg, WidgetKit2.cut(tm.optString("name"), 10), 0));
             v.setViewVisibility(R.id.ftMain, View.GONE);
             v.setViewVisibility(R.id.ftChrono, View.VISIBLE);
             v.setTextColor(R.id.ftChrono, fg);
+            v.setTextViewTextSize(R.id.ftChrono, android.util.TypedValue.COMPLEX_UNIT_SP, big(c));
             long baseT = android.os.SystemClock.elapsedRealtime() - Math.max(0, System.currentTimeMillis() - tm.optLong("start"));
             v.setChronometer(R.id.ftChrono, baseT, null, true);
         } else {
-            v.setImageViewBitmap(R.id.ftLabel, WidgetKit.txt(ctx, 10.5f, false, fg, "FREE TIME", 0));
+            v.setImageViewBitmap(R.id.ftLabel, WidgetKit.txt(ctx, 13f, false, fg, "FREE TIME", 0));
             v.setViewVisibility(R.id.ftMain, View.VISIBLE);
             v.setViewVisibility(R.id.ftChrono, View.GONE);
-            v.setImageViewBitmap(R.id.ftMain, WidgetKit.txt(ctx, 14f, true, fg, "시작하기", 0));
+            v.setImageViewBitmap(R.id.ftMain, WidgetKit.txt(ctx, big(c), true, fg, "시작하기", 0));
         }
         v.setInt(R.id.qlBg, "setColorFilter", ql[1]);
-        v.setImageViewBitmap(R.id.qlPlus, WidgetKit.txt(ctx, 21f, false, ql[2], "+", 0));
+        v.setImageViewBitmap(R.id.qlPlus, WidgetKit.txt(ctx, 24f, false, ql[2], "+", 0));
         v.setInt(R.id.smallSync, "setColorFilter", col[2]);
         v.setOnClickPendingIntent(R.id.ftBtn, wq(ctx, "__ft", 11000 + id));
         v.setOnClickPendingIntent(R.id.qlBtn, wq(ctx, "__ql", 11100 + id));
         v.setOnClickPendingIntent(R.id.smallSync, sync(ctx, id, 11200));
         return v;
     }
+    /** 루틴 2×1과 같은 큰 글씨 (글씨 크기 설정 따라) */
+    static float big(JSONObject c) { String f = c.optString("font", "m"); return "s".equals(f) ? 17f : "l".equals(f) ? 21f : 19f; }
     static String cut(String s, int n) { s = s == null ? "" : s; return s.length() > n ? s.substring(0, n) + "…" : s; }
 
     /* ======================= 데일리케어 4×1 ======================= */
@@ -247,25 +250,25 @@ public class WidgetKit2 {
         int capDp = fit(ctx, v, id, "capRefSmall", 0.70f, 52);
         int[] col = RoutineWidgetProvider.colors(ctx, c), a = acc(ctx, c, "cal");
         float d = dp(ctx);
-        int hpx = Math.round(Math.max(40, (capDp > 0 ? capDp : 60) - 16) * d);
+        int hpx = Math.round(50 * d);
         v.setImageViewBitmap(R.id.calDate, dateBox(ctx, hpx, hpx, a[1], a[2], false, hpx / 2f));
         v.setInt(R.id.smallBar, "setColorFilter", a[0]);
         v.setInt(R.id.smallSync, "setColorFilter", col[2]);
         JSONObject cl = cal(ctx);
         int[] s = size(ctx, id, 180, 80);
-        int textW = Math.round((s[0] - 8 - 12 - 10 - 26 - 6) * d) - hpx;
+        int textW = Math.round((s[0] - 10 - 12 - 12 - 50) * d);
         if (!cl.optBoolean("on")) {
-            WidgetKit.title(ctx, v, "일정", "", col, textW);
-            v.setImageViewBitmap(R.id.smallNameImg, WidgetKit.txt(ctx, 15f, true, col[2], "캘린더 연결 필요", textW));
+            WidgetKit.title(ctx, v, "일정", "", col, textW - Math.round(26 * d));
+            v.setImageViewBitmap(R.id.smallNameImg, WidgetKit.txt(ctx, big(c) - 2, true, col[2], "캘린더 연결 필요", textW));
         } else {
             JSONArray t = cl.optJSONArray("today");
             int n = t == null ? 0 : t.length();
             JSONObject next = null; long now = System.currentTimeMillis();
             for (int i = 0; i < n; i++) { JSONObject e = t.optJSONObject(i); if (!e.optBoolean("a") && e.optLong("b") >= now - 30 * 60000L) { next = e; break; } }
             if (next == null && n > 0) next = t.optJSONObject(0);
-            WidgetKit.title(ctx, v, "오늘", String.valueOf(n), col, textW);
+            WidgetKit.title(ctx, v, "오늘", String.valueOf(n), col, textW - Math.round(26 * d));
             String main = next == null ? "일정 없음" : (next.optBoolean("a") ? "" : next.optString("h") + " ") + next.optString("t");
-            v.setImageViewBitmap(R.id.smallNameImg, WidgetKit.txt(ctx, 15f, true, next == null ? col[2] : col[1], main, textW));
+            v.setImageViewBitmap(R.id.smallNameImg, WidgetKit.txt(ctx, big(c), true, next == null ? col[2] : col[1], main, textW - Math.round(4 * d)));
         }
         v.setOnClickPendingIntent(R.id.calMain, openCal(ctx, todayKey(), 12000 + id));
         v.setOnClickPendingIntent(R.id.smallSync, sync(ctx, id, 12100));

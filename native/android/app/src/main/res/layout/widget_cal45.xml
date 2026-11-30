@@ -6,7 +6,7 @@
     <ImageView android:id="@+id/widgetBgImg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_r20" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="10dp" android:paddingBottom="8dp">
       <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp">
-        <ImageView android:id="@+id/smallTitleImg" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:scaleType="fitStart" android:adjustViewBounds="true" />
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"><ImageView android:id="@+id/smallTitleImg" android:layout_width="wrap_content" android:layout_height="wrap_content" /></FrameLayout>
         <ImageView android:id="@+id/calPrev" android:layout_width="34dp" android:layout_height="34dp" android:padding="9dp" />
         <ImageView android:id="@+id/calNext" android:layout_width="34dp" android:layout_height="34dp" android:padding="9dp" />
         <ImageView android:id="@+id/calAdd" android:layout_width="34dp" android:layout_height="34dp" android:padding="8dp" />
