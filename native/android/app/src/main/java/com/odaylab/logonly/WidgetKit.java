@@ -426,6 +426,9 @@ public class WidgetKit {
         int nameW = wide ? leftW(ctx, widgetId) : textW(ctx, widgetId);
         /* 윗줄(시간대 이름)을 누르면 새로고침: 앱의 최신 기록으로 위젯을 다시 그림 */
         v.setOnClickPendingIntent(R.id.smallTitleImg, input(ctx, "__sync", (wide ? 9700 : 9100) + widgetId));
+        /* 동기화 버튼 */
+        v.setInt(R.id.smallSync, "setColorFilter", col[2]);
+        v.setOnClickPendingIntent(R.id.smallSync, input(ctx, "__sync", (wide ? 9750 : 9150) + widgetId));
         int code = (wide ? 9600 : 9000) + widgetId * 8;
 
         /* 1) 타이머가 돌아가는 중: 연한 테마색 바탕 · 흐르는 시간 · 종료 */
