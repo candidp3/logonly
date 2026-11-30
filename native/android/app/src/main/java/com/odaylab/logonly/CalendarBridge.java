@@ -128,7 +128,19 @@ public class CalendarBridge {
         v.put(CalendarContract.Events.DESCRIPTION, o.optString("memo"));
         v.put(CalendarContract.Events.ALL_DAY, allDay ? 1 : 0);
         v.put(CalendarContract.Events.DTSTART, o.optLong("begin"));
-        v.put(CalendarContract.Events.DTEND, o.optLong("end"));
+        String rr = o.optString("rrule", "");
+        if (o.has("rrule")) {
+            if (rr.isEmpty()) {
+                v.putNull(CalendarContract.Events.RRULE);
+                v.putNull(CalendarContract.Events.DURATION);
+                v.put(CalendarContract.Events.DTEND, o.optLong("end"));
+            } else {
+                long mins = Math.max(1, (o.optLong("end") - o.optLong("begin")) / 60000L);
+                v.put(CalendarContract.Events.RRULE, rr);
+                v.putNull(CalendarContract.Events.DTEND);
+                v.put(CalendarContract.Events.DURATION, allDay ? ("P" + Math.max(1, mins / 1440) + "D") : ("PT" + mins + "M"));
+            }
+        } else v.put(CalendarContract.Events.DTEND, o.optLong("end"));
         v.put(CalendarContract.Events.EVENT_TIMEZONE, allDay ? "UTC" : TimeZone.getDefault().getID());
         if (o.has("cal")) v.put(CalendarContract.Events.CALENDAR_ID, o.optLong("cal"));
         return v;
@@ -141,7 +153,10 @@ public class CalendarBridge {
         try {
             JSONObject o = new JSONObject(json);
             Uri u = act.getContentResolver().insert(CalendarContract.Events.CONTENT_URI, values(o, true));
-            return u == null ? 0 : ContentUris.parseId(u);
+            if (u == null) return 0;
+            long id = ContentUris.parseId(u);
+            if (o.has("alarms")) setAlarms(id, o.optJSONArray("alarms"));
+            return id;
         } catch (Exception e) { return 0; }
     }
 
@@ -153,13 +168,69 @@ public class CalendarBridge {
             JSONObject o = new JSONObject(json);
             long id = o.optLong("id");
             ContentValues v = values(o, false);
-            if (!o.optString("rrule").isEmpty()) {
+            if (o.optBoolean("keepTime")) {
                 v.remove(CalendarContract.Events.DTSTART); v.remove(CalendarContract.Events.DTEND);
+                v.remove(CalendarContract.Events.DURATION); v.remove(CalendarContract.Events.RRULE);
                 v.remove(CalendarContract.Events.ALL_DAY); v.remove(CalendarContract.Events.EVENT_TIMEZONE);
             }
             ContentResolver r = act.getContentResolver();
-            return r.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), v, null, null) > 0;
+            boolean ok = r.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), v, null, null) > 0;
+            if (ok && o.has("alarms")) setAlarms(id, o.optJSONArray("alarms"));
+            return ok;
         } catch (Exception e) { return false; }
+    }
+
+
+    private void setAlarms(long eventId, JSONArray mins) {
+        ContentResolver r = act.getContentResolver();
+        try {
+            r.delete(CalendarContract.Reminders.CONTENT_URI, CalendarContract.Reminders.EVENT_ID + "=?", new String[]{String.valueOf(eventId)});
+            if (mins == null) return;
+            for (int i = 0; i < mins.length(); i++) {
+                ContentValues v = new ContentValues();
+                v.put(CalendarContract.Reminders.EVENT_ID, eventId);
+                v.put(CalendarContract.Reminders.MINUTES, mins.optInt(i));
+                v.put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT);
+                r.insert(CalendarContract.Reminders.CONTENT_URI, v);
+            }
+            ContentValues hv = new ContentValues();
+            hv.put(CalendarContract.Events.HAS_ALARM, mins.length() > 0 ? 1 : 0);
+            r.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId), hv, null, null);
+        } catch (Exception ignored) {}
+    }
+
+    /** 일정 하나 자세히: {id,title,begin(원래 시작),end,allDay,cal,loc,memo,rrule,duration,alarms:[분]} */
+    @JavascriptInterface
+    public String event(double idD) {
+        long id = (long) idD;
+        JSONObject o = new JSONObject();
+        if (!ok()) return o.toString();
+        String[] p = {CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND,
+            CalendarContract.Events.ALL_DAY, CalendarContract.Events.CALENDAR_ID, CalendarContract.Events.EVENT_LOCATION,
+            CalendarContract.Events.DESCRIPTION, CalendarContract.Events.RRULE, CalendarContract.Events.DURATION,
+            CalendarContract.Events.DISPLAY_COLOR};
+        try (Cursor c = act.getContentResolver().query(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), p, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                o.put("id", id);
+                o.put("title", c.isNull(0) ? "" : c.getString(0));
+                o.put("begin", c.getLong(1));
+                o.put("end", c.isNull(2) ? 0 : c.getLong(2));
+                o.put("allDay", c.getInt(3) == 1);
+                o.put("cal", c.getLong(4));
+                o.put("loc", c.isNull(5) ? "" : c.getString(5));
+                o.put("memo", c.isNull(6) ? "" : c.getString(6));
+                o.put("rrule", c.isNull(7) ? "" : c.getString(7));
+                o.put("duration", c.isNull(8) ? "" : c.getString(8));
+                o.put("color", String.format("#%06X", 0xFFFFFF & c.getInt(9)));
+            }
+        } catch (Exception ignored) {}
+        JSONArray al = new JSONArray();
+        try (Cursor c = act.getContentResolver().query(CalendarContract.Reminders.CONTENT_URI, new String[]{CalendarContract.Reminders.MINUTES},
+                CalendarContract.Reminders.EVENT_ID + "=?", new String[]{String.valueOf(id)}, CalendarContract.Reminders.MINUTES + " ASC")) {
+            while (c != null && c.moveToNext()) al.put(c.getInt(0));
+        } catch (Exception ignored) {}
+        try { o.put("alarms", al); } catch (Exception ignored) {}
+        return o.toString();
     }
 
     @JavascriptInterface

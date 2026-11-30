@@ -13492,6 +13492,50 @@ html.lgWQ .tplMake,html.lgWQ .tplLinks button[onclick^="tplEdit"]{display:none!i
 .rr-metric-chips::-webkit-scrollbar{display:none}
 #viewAll_v2 .rr-metric-chip,.rr-metric-chip{flex:none;white-space:nowrap}
 
+/* 일정 상세 · 편집 · 날짜 고르기 */
+.lgDetCard{padding-top:18px}
+.lgDetHd{display:flex;gap:12px;align-items:flex-start}
+.lgDetHd i{flex:none;width:5px;align-self:stretch;min-height:38px;border-radius:3px}
+.lgDetHd b{display:block;font-size:19px;line-height:1.3}.lgDetHd small{display:block;color:var(--rc-tx2);font-size:var(--fs-1);margin-top:2px}
+.lgDetWhen{margin:14px 0 8px;font-size:15px;font-weight:600}
+.lgDetRow{display:flex;gap:10px;font-size:var(--fs-2);padding:5px 0}.lgDetRow span{flex:none;width:34px;color:var(--rc-tx2)}
+.lgDetMemo{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--rc-soft);font-size:var(--fs-2);white-space:pre-wrap;line-height:1.5}
+.lgDetActs,.lgDetMore{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:16px}
+.lgDetMore{grid-template-columns:1fr 1fr;margin-top:8px}
+.lgDetMore.hide{display:none}
+.lgDetActs button,.lgDetMore button{min-height:44px;border:0;border-radius:12px;background:var(--rc-soft);color:var(--rc-tx);font:inherit;font-size:var(--fs-2)}
+.lgDetActs button:first-child{background:var(--rc-gs);color:#fff;font-weight:600}
+.lgDetMore .del{color:#c0504d}
+.lgDPCard{padding-bottom:12px}
+.lgDPHd{display:flex;align-items:center;justify-content:space-between;margin:8px 4px}
+.lgDPHd button{width:36px;height:36px;border:0;border-radius:50%;background:var(--rc-soft);font-size:18px;color:var(--rc-tx)}
+.lgDPW,.lgDPG{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.lgDPW span{font-size:12px;color:var(--rc-tx2);padding:4px 0}
+.lgDPG button{height:38px;border:0;border-radius:50%;background:transparent;font:inherit;font-size:14px;color:var(--rc-tx)}
+.lgDPG button.td{color:var(--rc-gs);font-weight:700}
+.lgDPG button.on{background:var(--rc-gs);color:#fff}
+.lgDPN{text-align:center;font-size:var(--fs-1);color:var(--rc-tx2);margin-top:6px}
+.lgDPBtns,.leBtns{display:grid!important;grid-template-columns:1fr 1fr!important;gap:7px}.lgDPBtns button,.leBtns button{width:100%;min-height:44px}
+.lgCPList{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.lgCPList button{display:flex;align-items:center;gap:10px;border:0;background:var(--rc-soft);border-radius:12px;padding:12px;font:inherit;color:var(--rc-tx);text-align:left}
+.lgCPList i{width:14px;height:14px;border-radius:4px;flex:none}.lgCPList span{flex:1}.lgCPList small{color:var(--rc-tx2);font-size:11px}
+.lgEdCard{max-height:86vh;overflow:auto}
+.lgEdCard .routineInputText{width:100%;box-sizing:border-box;padding:10px 12px;font:inherit;color:var(--rc-tx);margin-top:8px}
+.lgEdCard textarea{resize:none}
+.leAll{display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:var(--fs-2);color:var(--rc-tx2)}
+.leRow{display:flex;align-items:center;gap:6px}.leRow>span{flex:none;width:34px;font-size:var(--fs-2);color:var(--rc-tx2);margin-top:8px}
+.leRow input{flex:1;min-width:0}.leRow input.leT{flex:0 0 110px}.leRow input.hide{display:none}
+.leSec{margin:14px 2px 2px;font-size:13px;color:var(--rc-tx2);font-weight:600}
+.leChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.leChips button{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--rc-line);background:transparent;font:inherit;font-size:13px;color:var(--rc-tx)}
+.leChips button.on{background:var(--rc-gs);border-color:var(--rc-gs);color:#fff}
+.leDays button{width:36px;padding:0}
+.leChips.hide,.leN.hide,.leUntil.hide{display:none}
+.leRep{display:flex;align-items:center;gap:8px}.leRep select{flex:1}
+.leN{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--rc-tx2);white-space:nowrap}.leN input{width:56px!important;margin-top:8px!important}
+.leUntil{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--rc-tx2);margin-top:4px}.leUntil input{flex:1}
+.leNote{margin-top:10px;font-size:var(--fs-1);color:var(--rc-tx2)}
+
 </style>
 <div id="obRoot" class="hide" role="dialog" aria-modal="true" aria-label="시작 안내">
   <div class="obTop">
@@ -18504,6 +18548,8 @@ if(LG_WQ){
     root.innerHTML=head+(a.length?`<div class="lgEvList">${a.map(e=>`<button type="button" class="lgEvRow" onclick="lgEvOpen(${e.id},'${k}',${e.begin})"><i style="background:${e.color}"></i><span class="t">${e.allDay?'하루 종일':hm(e.begin)}</span><span class="n"><b>${esc(e.title||'(제목 없음)')}</b>${e.loc?`<small>${esc(e.loc)}</small>`:''}</span></button>`).join('')}</div>`:'<div class="lgEvEmpty">이날은 일정이 없어요</div>');
     return r;
   };
+  window.lgCalReload=function(){cache.at=0;cals=null;};
+  window.lgCalList=function(){return calList();};
   window.lgCalAsk=function(){
     C.requestPerm();let n=0;const t=setInterval(()=>{if(C.hasPerm()||++n>120){clearInterval(t);cals=null;cache.at=0;if(C.hasPerm()){try{C.sync();}catch(e){}setTimeout(()=>{cache.at=0;renderLifeCalendar();},3000);}renderLifeCalendar();}},500);
   };
@@ -19384,6 +19430,182 @@ document.addEventListener('click',e=>{
 
 /* 고른 그래프 칩이 보이게 가로 위치 맞추기 */
 (function(){const rd=renderRecordDashboard;renderRecordDashboard=function(){const r=rd.apply(this,arguments);try{document.querySelectorAll('.rr-metric-chips').forEach(w=>{const on=w.querySelector('.on');if(on)w.scrollLeft=Math.max(0,on.offsetLeft-w.clientWidth/2+on.offsetWidth/2);});}catch(e){}return r;};})();
+
+/* ===== 일정 캘린더 2 (2026-11-30): 일정 상세 · 편집(설명·알림·반복) · 다른 날로 · 복제 · 여러 날에 복제 · 캘린더 변경 ===== */
+(function(){
+  if(!window.LogonlyCal)return;
+  const C=window.LogonlyCal,pad=n=>String(n).padStart(2,'0'),W=['일','월','화','수','목','금','토'];
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const keyOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const ukey=ms=>{const d=new Date(ms);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;};
+  const hm=ms=>{const d=new Date(ms),h=d.getHours();return `${h<12?'오전':'오후'} ${h%12||12}:${pad(d.getMinutes())}`;};
+  const md=k=>{const [y,m,d]=k.split('-').map(Number),x=new Date(y,m-1,d);return `${m}월 ${d}일 (${W[x.getDay()]})`;};
+  const ALARMS=[[0,'정시'],[10,'10분 전'],[30,'30분 전'],[60,'1시간 전'],[1440,'1일 전']];
+  const alarmTx=m=>(ALARMS.find(a=>a[0]===m)||[0,m>=1440?`${Math.round(m/1440)}일 전`:m>=60?`${Math.round(m/60)}시간 전`:`${m}분 전`])[1];
+  function rrTx(r){
+    if(!r)return '';const p=Object.fromEntries(r.split(';').map(x=>x.split('=')));const n=+(p.INTERVAL||1);
+    const u={DAILY:'일',WEEKLY:'주',MONTHLY:'개월',YEARLY:'년'}[p.FREQ]||'';
+    let t=n>1?`${n}${u}마다`:{DAILY:'매일',WEEKLY:'매주',MONTHLY:'매월',YEARLY:'매년'}[p.FREQ]||'반복';
+    if(p.BYDAY&&p.FREQ==='WEEKLY'){const m={SU:'일',MO:'월',TU:'화',WE:'수',TH:'목',FR:'금',SA:'토'};t+=' '+p.BYDAY.split(',').map(x=>m[x]||'').join('·');}
+    if(p.UNTIL)t+=` · ${p.UNTIL.slice(0,4)}.${p.UNTIL.slice(4,6)}.${p.UNTIL.slice(6,8)}까지`;
+    return t;
+  }
+  function full(id){try{return JSON.parse(C.event(id)||'{}');}catch(e){return {};}}
+  function reload(k){try{lgCalReload();}catch(e){}try{renderLifeCalendar();}catch(e){}if(k){try{lgDayPop(k);}catch(e){}}}
+  function sheet(id,cls){let el=document.getElementById(id);if(!el){el=document.createElement('div');el.id=id;el.className='routineActionOverlay hide '+(cls||'');el.onclick=e=>{if(e.target===el)el.classList.add('hide');};document.body.appendChild(el);}return el;}
+  const hide=id=>document.getElementById(id)?.classList.add('hide');
+  let D=null; /* 보고 있는 일정: 이번 회차 + 원래 일정 */
+
+  /* ----- 상세 ----- */
+  window.lgEvDetail=function(id,k,begin){
+    document.getElementById('lgDayPop')?.classList.add('hide');
+    const f=full(id);if(!f.id)return;
+    const inst=begin!=null?begin:f.begin;
+    const dur=f.end&&!f.rrule?f.end-f.begin:durMs(f);
+    D={...f,inst,instEnd:inst+dur,k:k||(f.allDay?ukey(inst):keyOf(new Date(inst)))};
+    const cal=(lgCalList()||[]).find(c=>c.id===f.cal);
+    const when=f.allDay?`${md(D.k)} · 하루 종일`:`${md(keyOf(new Date(inst)))} ${hm(inst)} → ${hm(D.instEnd)}`;
+    const el=sheet('lgEvDetailSheet','lgEvDet');
+    el.innerHTML=`<div class="routineInputCard lgDetCard" role="dialog" aria-modal="true">
+      <div class="lgDetHd"><i style="background:${esc(colorOf(f))}"></i><div><b>${esc(f.title||'(제목 없음)')}</b><small>${esc(cal?cal.name:'')}</small></div></div>
+      <div class="lgDetWhen">${when}</div>
+      ${f.rrule?`<div class="lgDetRow"><span>반복</span>${esc(rrTx(f.rrule))}</div>`:''}
+      ${(f.alarms||[]).length?`<div class="lgDetRow"><span>알림</span>${f.alarms.map(alarmTx).join(', ')}</div>`:''}
+      ${f.loc?`<div class="lgDetRow"><span>장소</span>${esc(f.loc)}</div>`:''}
+      ${f.memo?`<div class="lgDetMemo">${esc(f.memo)}</div>`:''}
+      <div class="lgDetActs">
+        <button type="button" onclick="lgEvEdit()">편집</button>
+        <button type="button" onclick="lgEvMoveStart()">다른 날로</button>
+        <button type="button" onclick="lgEvMore()">더보기</button>
+      </div>
+      <div class="lgDetMore hide" id="lgDetMore">
+        <button type="button" onclick="lgEvDupStart(false)">복제</button>
+        <button type="button" onclick="lgEvDupStart(true)">여러 날에 복제</button>
+        <button type="button" onclick="lgEvCalStart()">캘린더 변경</button>
+        <button type="button" class="del" onclick="lgEvDel()">삭제</button>
+      </div></div>`;
+    el.classList.remove('hide');
+  };
+  function colorOf(f){try{const p=JSON.parse(localStorage.getItem('lgCalPrefs_v1')||'{}');return (p.color||{})[String(f.cal)]||f.color;}catch(e){return f.color;}}
+  function durMs(f){const m=/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?/.exec(f.duration||'');if(!m)return 3600e3;return ((+m[1]||0)*1440+(+m[2]||0)*60+(+m[3]||0))*60000+(+m[4]||0)*1000||3600e3;}
+  window.lgEvMore=function(){document.getElementById('lgDetMore')?.classList.toggle('hide');};
+
+  /* ----- 날짜 고르기 (한 날 / 여러 날) ----- */
+  let P=null;
+  function picker(title,multi,start,onOk){
+    const s0=new Date(start);P={title,multi,cur:new Date(s0.getFullYear(),s0.getMonth(),1),sel:new Set(),onOk};
+    drawPicker();sheet('lgDatePick','lgDP').classList.remove('hide');
+  }
+  function drawPicker(){
+    const el=sheet('lgDatePick','lgDP'),y=P.cur.getFullYear(),m=P.cur.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),today=keyOf(new Date());
+    let cells='';for(let i=0;i<first;i++)cells+='<span></span>';
+    for(let d=1;d<=n;d++){const k=`${y}-${pad(m+1)}-${pad(d)}`;cells+=`<button type="button" class="${P.sel.has(k)?'on':''}${k===today?' td':''}" onclick="lgDPTap('${k}')">${d}</button>`;}
+    el.innerHTML=`<div class="routineInputCard lgDPCard" role="dialog" aria-modal="true"><div class="routineActionTitle">${esc(P.title)}</div>
+      <div class="lgDPHd"><button type="button" onclick="lgDPMove(-1)">‹</button><b>${y}년 ${m+1}월</b><button type="button" onclick="lgDPMove(1)">›</button></div>
+      <div class="lgDPW">${W.map(w=>`<span>${w}</span>`).join('')}</div><div class="lgDPG">${cells}</div>
+      ${P.multi?`<div class="lgDPN">${P.sel.size?P.sel.size+'일 골랐어요':'날짜를 여러 개 골라요'}</div>`:''}
+      <div class="routineInputActions lgDPBtns"><button type="button" onclick="document.getElementById('lgDatePick').classList.add('hide')">취소</button><button type="button" class="primary" onclick="lgDPOk()" ${P.sel.size?'':'disabled'}>확인</button></div></div>`;
+  }
+  window.lgDPMove=function(d){P.cur=new Date(P.cur.getFullYear(),P.cur.getMonth()+d,1);drawPicker();};
+  window.lgDPTap=function(k){if(P.multi){P.sel.has(k)?P.sel.delete(k):P.sel.add(k);}else{P.sel=new Set([k]);}drawPicker();};
+  window.lgDPOk=function(){if(!P||!P.sel.size)return;hide('lgDatePick');const a=[...P.sel].sort();P.onOk(P.multi?a:a[0]);};
+  /* 그날의 같은 시각으로 */
+  function at(k,ms,allDay){const [y,m,d]=k.split('-').map(Number);if(allDay)return Date.UTC(y,m-1,d);const t=new Date(ms);return new Date(y,m-1,d,t.getHours(),t.getMinutes()).getTime();}
+  function copyOf(f,k){const b=at(k,D.inst,f.allDay),len=D.instEnd-D.inst;return {title:f.title,loc:f.loc,memo:f.memo,allDay:f.allDay,begin:b,end:b+len,cal:f.cal,alarms:f.alarms||[]};}
+  const toast=t=>{try{appToast(t);}catch(e){}};
+
+  window.lgEvMoveStart=function(){
+    if(!D)return;if(D.rrule){toast('반복 일정은 편집에서 날짜를 바꿔 주세요');return;}
+    picker('다른 날로 옮기기',false,D.inst,k=>{
+      const f=D,b=at(k,f.inst,f.allDay),o={id:f.id,title:f.title,loc:f.loc,memo:f.memo,allDay:f.allDay,begin:b,end:b+(f.instEnd-f.inst),rrule:''};
+      if(!C.update(JSON.stringify(o))){toast('옮기지 못했어요');return;}
+      hide('lgEvDetailSheet');toast(`${md(k)}로 옮겼어요`);reload(k);
+    });
+  };
+  window.lgEvDupStart=function(multi){
+    if(!D)return;const f=D;
+    picker(multi?'여러 날에 복제':'복제할 날',multi,f.inst,ks=>{
+      const list=multi?ks:[ks];let n=0;list.forEach(k=>{if(C.add(JSON.stringify(copyOf(f,k)))>0)n++;});
+      hide('lgEvDetailSheet');toast(n?`${n}개 복제했어요`:'복제하지 못했어요');reload(list[0]);
+    });
+  };
+  window.lgEvCalStart=function(){
+    if(!D)return;const f=D,cs=(lgCalList()||[]).filter(c=>c.write&&c.id!==f.cal&&c.sync!==false);
+    const el=sheet('lgCalPick','lgCP');
+    el.innerHTML=`<div class="routineInputCard" role="dialog" aria-modal="true"><div class="routineActionTitle">캘린더 변경</div><div class="lgCPList">${cs.map(c=>`<button type="button" onclick="lgEvCalTo(${c.id})"><i style="background:${esc(c.color)}"></i><span>${esc(c.name)}</span><small>${esc(c.account||'')}</small></button>`).join('')||'<div class="lgEvEmpty">옮길 수 있는 캘린더가 없어요</div>'}</div>
+      <div class="routineInputActions"><button type="button" onclick="document.getElementById('lgCalPick').classList.add('hide')">취소</button></div></div>`;
+    el.classList.remove('hide');
+  };
+  window.lgEvCalTo=function(cal){
+    const f=D;if(!f)return;hide('lgCalPick');
+    const o={title:f.title,loc:f.loc,memo:f.memo,allDay:f.allDay,begin:f.begin,end:f.rrule?f.begin+durMs(f):f.end,cal,alarms:f.alarms||[],rrule:f.rrule||''};
+    if(!(C.add(JSON.stringify(o))>0)){toast('옮기지 못했어요');return;}
+    C.remove(f.id);hide('lgEvDetailSheet');toast('캘린더를 바꿨어요');reload(D.k);
+  };
+  window.lgEvDel=async function(){
+    if(!D)return;const msg=D.rrule?'반복 일정 전체를 삭제할까요?':'이 일정을 삭제할까요?';
+    let ok=false;try{ok=await appConfirm(msg);}catch(e){ok=confirm(msg);}if(!ok)return;
+    if(!C.remove(D.id)){toast('삭제하지 못했어요');return;}
+    hide('lgEvDetailSheet');reload(D.k);
+  };
+
+  /* ----- 편집 / 새 일정 ----- */
+  let E=null;
+  function parseRR(r){const p=Object.fromEntries((r||'').split(';').filter(Boolean).map(x=>x.split('=')));return {freq:p.FREQ||'',n:+(p.INTERVAL||1),days:(p.BYDAY||'').split(',').filter(Boolean),until:p.UNTIL?`${p.UNTIL.slice(0,4)}-${p.UNTIL.slice(4,6)}-${p.UNTIL.slice(6,8)}`:''};}
+  window.lgEvEdit=function(){if(!D)return;hide('lgEvDetailSheet');openEdit(D,D.k);};
+  window.lgEvOpen=function(id,k,begin){if(id){lgEvDetail(id,k,begin);return;}openEdit(null,k);};
+  function openEdit(f,k){
+    const isNew=!f,now=new Date();
+    const b=f?new Date(f.begin):new Date(...k.split('-').map((x,i)=>i===1?x-1:+x),Math.min(22,now.getHours()+1),0);
+    const e=f?new Date(f.rrule?f.begin+durMs(f):f.end):new Date(b.getTime()+3600e3);
+    const sd=f&&f.allDay?ukey(f.begin):keyOf(b),ed=f&&f.allDay?ukey(Math.max(f.begin,(f.rrule?f.begin+durMs(f):f.end)-864e5)):keyOf(e);
+    const rr=parseRR(f&&f.rrule);
+    E={id:f?f.id:null,k,alarms:new Set(f?(f.alarms||[]):[10]),days:new Set(rr.days.length?rr.days:[['SU','MO','TU','WE','TH','FR','SA'][b.getDay()]])};
+    const cs=(lgCalList()||[]).filter(c=>c.write&&c.sync!==false);
+    let pick=f?f.cal:null;if(!pick){try{pick=Number(localStorage.getItem('lgEvLastCal'))||null;}catch(_){}}if(!pick||!cs.some(c=>c.id===pick)){const p=cs.find(c=>c.primary)||cs[0];pick=p?p.id:null;}
+    const el=sheet('lgEvEditSheet','lgEvEd');
+    el.innerHTML=`<div class="routineInputCard lgEdCard" role="dialog" aria-modal="true">
+      <div class="routineActionTitle">${isNew?'일정 추가':'일정 편집'}</div>
+      <input id="leTitle" class="routineInputText" placeholder="제목" value="${esc(f?f.title:'')}">
+      <label class="leAll"><input type="checkbox" id="leAll" ${f&&f.allDay?'checked':''} onchange="leAllDay()"> 하루 종일</label>
+      <div class="leRow"><span>시작</span><input type="date" id="leSD" class="routineInputText" value="${sd}"><input type="time" id="leST" class="routineInputText leT" value="${pad(b.getHours())}:${pad(b.getMinutes())}"></div>
+      <div class="leRow"><span>종료</span><input type="date" id="leED" class="routineInputText" value="${ed}"><input type="time" id="leET" class="routineInputText leT" value="${pad(e.getHours())}:${pad(e.getMinutes())}"></div>
+      <textarea id="leMemo" class="routineInputText" rows="2" placeholder="설명">${esc(f?f.memo:'')}</textarea>
+      <input id="leLoc" class="routineInputText" placeholder="장소" value="${esc(f?f.loc:'')}">
+      <div class="leSec">알림</div><div class="leChips" id="leAlarms">${ALARMS.map(([m,t])=>`<button type="button" data-m="${m}" class="${E.alarms.has(m)?'on':''}" onclick="leAlarm(${m})">${t}</button>`).join('')}</div>
+      <div class="leSec">반복</div>
+      <div class="leRep"><select id="leFreq" class="routineInputText" onchange="leRep()"><option value="">반복 안 함</option><option value="DAILY">매일</option><option value="WEEKLY">매주</option><option value="MONTHLY">매월</option><option value="YEARLY">매년</option></select>
+        <span class="leN" id="leNWrap"><input type="number" id="leN" min="1" value="${rr.n||1}" class="routineInputText"><em id="leNU"></em>마다</span></div>
+      <div class="leChips leDays" id="leDays">${['SU','MO','TU','WE','TH','FR','SA'].map((d,i)=>`<button type="button" data-d="${d}" class="${E.days.has(d)?'on':''}" onclick="leDay('${d}')">${W[i]}</button>`).join('')}</div>
+      <label class="leUntil" id="leUntilWrap">끝나는 날 <input type="date" id="leUntil" class="routineInputText" value="${rr.until}"></label>
+      ${isNew?`<div class="leSec">캘린더</div><select id="leCal" class="routineInputText">${cs.map(c=>`<option value="${c.id}" ${c.id===pick?'selected':''}>${esc(c.name)}${c.account&&c.account!==c.name?' · '+esc(c.account):''}</option>`).join('')}</select>`:''}
+      ${f&&f.rrule?'<div class="leNote">반복 일정 전체에 적용돼요</div>':''}
+      <div class="routineInputActions leBtns"><button type="button" onclick="document.getElementById('lgEvEditSheet').classList.add('hide')">취소</button><button type="button" class="primary" onclick="leSave()">저장</button></div></div>`;
+    document.getElementById('leFreq').value=rr.freq;leRep();leAllDay();
+    el.classList.remove('hide');if(isNew)setTimeout(()=>document.getElementById('leTitle')?.focus(),150);
+  }
+  window.leAllDay=function(){const on=document.getElementById('leAll').checked;document.querySelectorAll('#lgEvEditSheet .leT').forEach(x=>x.classList.toggle('hide',on));};
+  window.leAlarm=function(m){E.alarms.has(m)?E.alarms.delete(m):E.alarms.add(m);document.querySelectorAll('#leAlarms button').forEach(b=>b.classList.toggle('on',E.alarms.has(+b.dataset.m)));};
+  window.leDay=function(d){if(E.days.has(d)&&E.days.size>1)E.days.delete(d);else E.days.add(d);document.querySelectorAll('#leDays button').forEach(b=>b.classList.toggle('on',E.days.has(b.dataset.d)));};
+  window.leRep=function(){const v=document.getElementById('leFreq').value;document.getElementById('leNWrap').classList.toggle('hide',!v);document.getElementById('leDays').classList.toggle('hide',v!=='WEEKLY');document.getElementById('leUntilWrap').classList.toggle('hide',!v);document.getElementById('leNU').textContent={DAILY:'일',WEEKLY:'주',MONTHLY:'개월',YEARLY:'년'}[v]||'';};
+  window.leSave=function(){
+    const $=x=>document.getElementById(x),title=$('leTitle').value.trim();if(!title){$('leTitle').focus();return;}
+    const ad=$('leAll').checked,sd=$('leSD').value,ed=$('leED').value||sd;if(!sd)return;
+    let begin,end;
+    if(ad){const [a,b,c]=sd.split('-').map(Number),[x,y,z]=(ed<sd?sd:ed).split('-').map(Number);begin=Date.UTC(a,b-1,c);end=Date.UTC(x,y-1,z)+864e5;}
+    else{begin=new Date(`${sd}T${$('leST').value||'09:00'}`).getTime();end=new Date(`${ed}T${$('leET').value||'10:00'}`).getTime();if(!(end>begin))end=begin+3600e3;}
+    const fq=$('leFreq').value;let rrule='';
+    if(fq){rrule=`FREQ=${fq}`;const n=Math.max(1,+$('leN').value||1);if(n>1)rrule+=`;INTERVAL=${n}`;if(fq==='WEEKLY')rrule+=`;BYDAY=${['SU','MO','TU','WE','TH','FR','SA'].filter(d=>E.days.has(d)).join(',')}`;const u=$('leUntil').value;if(u)rrule+=`;UNTIL=${u.replace(/-/g,'')}T235959Z`;}
+    const o={title,memo:$('leMemo').value.trim(),loc:$('leLoc').value.trim(),allDay:ad,begin,end,rrule,alarms:[...E.alarms].sort((a,b)=>a-b)};
+    let ok;
+    if(E.id){o.id=E.id;ok=C.update(JSON.stringify(o));}
+    else{o.cal=Number($('leCal')?.value);try{localStorage.setItem('lgEvLastCal',String(o.cal));}catch(e){}ok=C.add(JSON.stringify(o))>0;}
+    if(!ok){toast('저장하지 못했어요');return;}
+    hide('lgEvEditSheet');reload(sd);
+  };
+  /* 날짜 작은 창: 일정을 누르면 상세로 */
+  const dp=lgDayPop;lgDayPop=function(k){const r=dp.apply(this,arguments);try{document.querySelectorAll('#lgDayPop .r').forEach(b=>{const m=/lgEvOpen\((\d+),'([^']+)',(\d+)\)/.exec(b.getAttribute('onclick')||'');if(m)b.setAttribute('onclick',`lgEvDetail(${m[1]},'${m[2]}',${m[3]})`);});}catch(e){}return r;};
+})();
 
 </script>
 
