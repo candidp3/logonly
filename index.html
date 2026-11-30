@@ -13591,6 +13591,19 @@ html.lgWQ .tplMake,html.lgWQ .tplLinks button[onclick^="tplEdit"]{display:none!i
 .hbCard .routineInputActions{grid-template-columns:auto 1fr 1fr;position:sticky;bottom:-1px;background:inherit;padding-top:8px}
 .hbCard .routineInputActions .hbDel{border:0!important;background:transparent!important;color:#c4554d;padding:0 8px}
 
+/* 위젯 기록창: 상자 모양 */
+#lgWqGrid .lgWqGridCard{max-height:80vh;overflow:auto;padding-bottom:14px}
+#lgWqGrid .lgWqGridHd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#lgWqGrid .lgWqGridHd .routineActionTitle{margin:0}
+#lgWqGrid .lgWqGridX{border:0;background:transparent;color:var(--rc-tx2);font-size:17px;padding:4px 6px}
+#lgWqGrid .lifeBlock{margin:0;padding:0;box-shadow:none;background:transparent;border:0}
+
+/* 달력: 루틴 · 일정 버튼은 두 모드에서 똑같이 */
+#viewCalendar .lgTopRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 4px 8px;min-height:32px}
+#viewCalendar .lgTopRow .lgCalTabs{width:140px;margin:0;height:32px;padding:3px;box-sizing:border-box}
+#viewCalendar .lgTopRow .lgCalTabs button{height:26px;font-size:13px}
+#viewCalendar:not(.lgSched) .lgTopRow{margin:-10px -18px 8px}
+
 </style>
 <div id="obRoot" class="hide" role="dialog" aria-modal="true" aria-label="시작 안내">
   <div class="obTop">
@@ -19745,10 +19758,10 @@ function lgWidgetDcAdd(id,v,date,at){try{adjustDailyCareForDate(date||lifeLogKey
         const t=loadActivityTimer();const tr=t&&t.startedAt&&loadLifeRoutines().find(r=>r.id===t.routineId&&r.block==='free');
         if(tr){handleRoutineRowTap(null,tr.id);return;}
         const rs=loadLifeRoutines().filter(r=>r.block==='free'&&r.enabled!==false);
-        showRoutineActionSheet('FREE TIME',rs.map(r=>({label:r.name,run:()=>setTimeout(()=>handleRoutineRowTap(null,r.id),60)})).concat([{label:'닫기',run:()=>{}}]));
+        showRoutineActionSheet('FREE TIME',rs.map(r=>({label:r.name,run:()=>setTimeout(()=>handleRoutineRowTap(null,r.id),60)})));
       }else if(id==='__ql'){
         const defs=loadOneOffDefinitions().filter(x=>x.hidden!==true&&!String(x.id).startsWith('rl_')&&!String(x.id).startsWith('dm_'));
-        showRoutineActionSheet('QUICK LOG',defs.map(x=>({label:x.name,run:()=>setTimeout(()=>openOneOffQuick(x.id),60)})).concat([{label:'닫기',run:()=>{}}]));
+        showRoutineActionSheet('QUICK LOG',defs.map(x=>({label:x.name,run:()=>setTimeout(()=>openOneOffQuick(x.id),60)})));
       }else if(id.startsWith('__dc:')){
         const did=id.slice(5),x=normalizeDailyCareDefinition(loadDailyCareDefinitions().find(z=>z.id===did)||{});
         if(x.special==='check'){dcCheckToggle(did);setTimeout(()=>{try{lgWidgetSync();}catch(e){}window.LogonlyWQ&&LogonlyWQ.close();},300);return;}
@@ -20045,6 +20058,102 @@ function lgWidgetDcAdd(id,v,date,at){try{adjustDailyCareForDate(date||lifeLogKey
   const rd=renderRecordDashboard;
   renderRecordDashboard=function(){const r=rd.apply(this,arguments);try{document.querySelectorAll('#viewAll_v2 .rr-free-card').forEach(c=>{if(c.querySelector('.hbGo'))return;const b=document.createElement('button');b.type='button';b.className='hbGo';b.textContent='취미별로 보기 ›';b.onclick=()=>lifeNavigate('hobby');c.appendChild(b);});}catch(e){}return r;};
   try{if(typeof MENU_COACH==='object'){MENU_COACH.hobby=[{sel:()=>document.querySelector('#viewHobby .hbChips')||document.getElementById('viewHobby'),t:'취미',p:'FREE TIME · QUICK LOG 기록을 취미별로 모아 봐요. ⋯ 에서 함께 모을 기록과 모아볼 기준을 고를 수 있어요.'}];}}catch(e){}
+})();
+
+/* 위젯 기록창: 프리타임 · 퀵로그를 앱과 같은 상자 모양으로 (앱 TODAY의 상자를 그대로 가져옴) */
+(function(){
+  if(typeof LG_WQ==='undefined'||!LG_WQ)return;
+  const id=LG_WQ.id||'';if(id!=='__ft'&&id!=='__ql')return;
+  const prev=window.__lgWqCustom;
+  function src(){
+    if(id==='__ql')return document.getElementById('quickLogBlock');
+    const g=document.querySelector('#viewToday .freeGrid')||document.querySelector('.freeGrid');return g?g.closest('.lifeBlock'):null;
+  }
+  function draw(){
+    const s=src(),ov=document.getElementById('lgWqGrid');if(!s||!ov)return false;
+    const c=s.cloneNode(true);
+    c.removeAttribute('id');c.querySelectorAll('[id]').forEach(x=>{x.dataset.oid=x.id;x.removeAttribute('id');});
+    c.querySelectorAll('.freeEditBtn,.routineEditDots,.freeOrderBtn,.lifeBlockHead,.oneOffTodayLogs').forEach(x=>x.remove());
+    c.classList.remove('hide');
+    const body=ov.querySelector('.lgWqGridBody');body.innerHTML='';body.appendChild(c);
+    return true;
+  }
+  window.__lgWqCustom=function(){
+    try{
+      if(id==='__ft'){const t=loadActivityTimer();const tr=t&&t.startedAt&&loadLifeRoutines().find(r=>r.id===t.routineId&&r.block==='free');if(tr){handleRoutineRowTap(null,tr.id);return;}}
+      try{renderLifeGuide();}catch(e){}try{renderOneOffQuick();}catch(e){}
+      let ov=document.getElementById('lgWqGrid');
+      if(!ov){
+        ov=document.createElement('div');ov.id='lgWqGrid';ov.className='routineActionOverlay';
+        ov.innerHTML=`<div class="routineActionCard lgWqGridCard" role="dialog" aria-modal="true"><div class="lgWqGridHd"><div class="routineActionTitle">${id==='__ft'?'FREE TIME':'QUICK LOG'}</div><button type="button" class="lgWqGridX" aria-label="닫기">✕</button></div><div class="lgWqGridBody"></div></div>`;
+        ov.addEventListener('click',e=>{
+          if(e.target===ov||e.target.closest('.lgWqGridX')){ov.classList.add('hide');return;}
+          const b=e.target.closest('button');if(b&&ov.querySelector('.lgWqGridBody').contains(b))setTimeout(()=>ov.classList.add('hide'),0);
+        });
+        document.body.appendChild(ov);
+      }
+      if(!draw()){ov.remove();prev&&prev();return;}
+      ov.classList.remove('hide');
+    }catch(e){console.warn(e);prev&&prev();}
+  };
+})();
+
+/* 캘린더 검색: QUICK LOG (프리다이빙 세션 포함) · 데일리케어 메모도 찾기 */
+(function(){
+  function qlHits(k,q){
+    const out=[];
+    try{
+      const D=loadOneOffDefinitions(),O=loadOneOffLogs(),a=Array.isArray(O[k])?O[k]:[];
+      a.forEach(x=>{
+        if(!x)return;const d=D.find(z=>z.id===x.defId);if(String(x.defId||'').startsWith('rl_'))return;
+        let name=d?String(d.name||''):'';if(String(x.defId||'').startsWith('dm_')){try{name=(dailyCareDef(String(x.defId).slice(3))||{}).name||name;}catch(e){}}
+        let t='';try{t=oneOffLogText(x,d)||'';}catch(e){}
+        if((name+' '+t).toLowerCase().includes(q))items(out,name,t,q);
+      });
+      D.filter(z=>z.type==='numeric'&&String(z.name||'').toLowerCase().includes(q)).forEach(z=>{try{const v=Number(dailyCareNumericValue(k,z.id))||0;if(v>0)items(out,z.name,typeof formatDailyCareNumber==='function'?formatDailyCareNumber(v)+(z.unit?z.unit:''):String(v),q);}catch(e){}});
+      const sd=D.find(z=>z.type==='static');
+      let S={};try{S=JSON.parse(localStorage.getItem(ST_LOG_KEY)||'{}')||{};}catch(e){}
+      (Array.isArray(S[k])?S[k]:[]).forEach(s=>{let t='';try{t=stSessionLine(s)||'';}catch(e){}const name=sd?String(sd.name||''):'';if(t&&(name+' '+t).toLowerCase().includes(q))items(out,name,t,q);});
+    }catch(e){}
+    return out;
+  }
+  function items(out,name,t,q){out.push((name?escapeLife(name)+' · ':'')+calHitMark(String(t).replace(/\s+/g,' '),q));}
+  const dm=calendarDateMatchesText;
+  calendarDateMatchesText=function(k,q){if(dm.apply(this,arguments))return true;const s=String(q||'').trim().toLowerCase();return !!s&&qlHits(k,s).length>0;};
+  const h=calendarSearchHits;
+  calendarSearchHits=function(raw){
+    const q=String(raw||'').trim().toLowerCase();const res=h.apply(this,arguments);if(!q)return res;
+    const map=new Map(res.map(r=>[r.k,r]));
+    const keys=new Set();try{Object.keys(loadOneOffLogs()).forEach(k=>keys.add(k));}catch(e){}
+    try{Object.keys(JSON.parse(localStorage.getItem(ST_LOG_KEY)||'{}')||{}).forEach(k=>keys.add(k));}catch(e){}
+    try{if(loadOneOffDefinitions().some(z=>z.type==='numeric'&&String(z.name||'').toLowerCase().includes(q)))for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^\d{4}-\d{2}-\d{2}$/.test(k))keys.add(k);}}catch(e){}
+    keys.forEach(k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const it=qlHits(k,q);if(!it.length)return;
+      const r=map.get(k);if(r){r.items=r.items.filter(x=>x!=='루틴 기록');it.forEach(x=>{if(!r.items.includes(x))r.items.push(x);});}else map.set(k,{k,items:it});});
+    return [...map.values()].sort((a,b)=>a.k<b.k?1:a.k>b.k?-1:0);
+  };
+})();
+
+/* 캘린더 검색: 일정 모드에서는 구글 캘린더 일정 제목도 찾기 */
+(function(){
+  const on=()=>{try{return document.getElementById('viewCalendar')?.classList.contains('lgSched')&&typeof lgWgCalEvents==='function';}catch(e){return false;}};
+  let memo={q:'',at:0,map:null};
+  function evMap(q){
+    if(memo.q===q&&Date.now()-memo.at<15000&&memo.map)return memo.map;
+    const now=new Date(),evs=lgWgCalEvents(new Date(now.getFullYear()-1,now.getMonth(),1).getTime(),new Date(now.getFullYear()+1,now.getMonth()+1,1).getTime())||[];
+    const hit=evs.filter(e=>String(e.t||'').toLowerCase().includes(q));
+    const map=hit.length?lgWgDayMap(hit):{};
+    memo={q,at:Date.now(),map};return map;
+  }
+  const dm=calendarDateMatchesText;
+  calendarDateMatchesText=function(k,q){if(dm.apply(this,arguments))return true;const s=String(q||'').trim().toLowerCase();if(!s||!on())return false;try{return !!(evMap(s)[k]||[]).length;}catch(e){return false;}};
+  const h=calendarSearchHits;
+  calendarSearchHits=function(raw){
+    const res=h.apply(this,arguments),q=String(raw||'').trim().toLowerCase();if(!q||!on())return res;
+    let m={};try{m=evMap(q);}catch(e){}
+    const map=new Map(res.map(r=>[r.k,r]));
+    Object.keys(m).forEach(k=>{const it=m[k].map(e=>'일정 · '+calHitMark(String(e.t||''),q));const r=map.get(k);if(r){r.items=r.items.filter(x=>x!=='루틴 기록');r.items.unshift(...it);}else map.set(k,{k,items:it});});
+    return [...map.values()].sort((a,b)=>a.k<b.k?1:a.k>b.k?-1:0);
+  };
 })();
 
 </script>

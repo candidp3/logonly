@@ -122,7 +122,7 @@ public class WidgetKit2 {
     static RemoteViews ftql(Context ctx, int id, JSONObject c) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_ftql);
         base(ctx, v, c, "full");
-        fit(ctx, v, id, "capRefSmall", 0.70f, 52);
+        fit(ctx, v, id, "capRefSmall", 0.75f, 52);
         int[] col = RoutineWidgetProvider.colors(ctx, c), ft = acc(ctx, c, "ft"), ql = acc(ctx, c, "ql");
         boolean dk = RoutineWidgetProvider.dark(ctx, c);
         JSONObject d = RoutineWidgetProvider.data(ctx), tm = d.optJSONObject("timer");
@@ -130,7 +130,7 @@ public class WidgetKit2 {
         v.setInt(R.id.ftBg, "setColorFilter", run ? ft[0] : ft[1]);
         int fg = run ? (dk ? 0xFF14201B : 0xFFFFFFFF) : ft[2];
         if (run) {
-            v.setImageViewBitmap(R.id.ftLabel, WidgetKit.txt(ctx, 13f, false, fg, WidgetKit2.cut(tm.optString("name"), 10), 0));
+            v.setImageViewBitmap(R.id.ftLabel, WidgetKit.txt(ctx, 13f, true, fg, WidgetKit2.cut(tm.optString("name"), 10), 0));
             v.setViewVisibility(R.id.ftMain, View.GONE);
             v.setViewVisibility(R.id.ftChrono, View.VISIBLE);
             v.setTextColor(R.id.ftChrono, fg);
@@ -138,7 +138,7 @@ public class WidgetKit2 {
             long baseT = android.os.SystemClock.elapsedRealtime() - Math.max(0, System.currentTimeMillis() - tm.optLong("start"));
             v.setChronometer(R.id.ftChrono, baseT, null, true);
         } else {
-            v.setImageViewBitmap(R.id.ftLabel, WidgetKit.txt(ctx, 13f, false, fg, "FREE TIME", 0));
+            v.setImageViewBitmap(R.id.ftLabel, WidgetKit.txt(ctx, 13f, true, fg, "FREE TIME", 0));
             v.setViewVisibility(R.id.ftMain, View.VISIBLE);
             v.setViewVisibility(R.id.ftChrono, View.GONE);
             v.setImageViewBitmap(R.id.ftMain, WidgetKit.txt(ctx, big(c), true, fg, "시작하기", 0));
@@ -247,7 +247,7 @@ public class WidgetKit2 {
     static RemoteViews cal21(Context ctx, int id, JSONObject c) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_cal21);
         base(ctx, v, c, "full");
-        int capDp = fit(ctx, v, id, "capRefSmall", 0.70f, 52);
+        int capDp = fit(ctx, v, id, "capRefSmall", 0.75f, 52);
         int[] col = RoutineWidgetProvider.colors(ctx, c), a = acc(ctx, c, "cal");
         float d = dp(ctx);
         int hpx = Math.round(50 * d);
