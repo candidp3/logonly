@@ -129,6 +129,7 @@ public class WidgetKit {
             if ((cls == RoutineBarWidget.class || cls == RoutineSqWidget.class) && ids.length > 0) m.notifyAppWidgetViewDataChanged(ids, R.id.barList);
             if (cls == DailyCareBarWidget.class && ids.length > 0) m.notifyAppWidgetViewDataChanged(ids, R.id.dcGrid);
             if (cls == CalMonthWidget.class && ids.length > 0) m.notifyAppWidgetViewDataChanged(ids, R.id.calGrid);
+            if (cls == CalBarWidget.class && ids.length > 0) { m.notifyAppWidgetViewDataChanged(ids, R.id.calListA); m.notifyAppWidgetViewDataChanged(ids, R.id.calListB); }
         }
     }
 
@@ -145,7 +146,7 @@ public class WidgetKit {
         if (kind == KIND_DC_BAR) return WidgetKit2.dcBar(ctx, widgetId, c);
         if (kind == KIND_CAL_SMALL) return WidgetKit2.cal21(ctx, widgetId, c);
         if (kind == KIND_CAL_SQ) return WidgetKit2.calImg(ctx, widgetId, c, false);
-        if (kind == KIND_CAL_BAR) return WidgetKit2.calImg(ctx, widgetId, c, true);
+        if (kind == KIND_CAL_BAR) return WidgetKit2.calBar(ctx, widgetId, c);
         if (kind == KIND_CAL_MONTH) return WidgetKit2.cal45(ctx, widgetId, c);
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_bar);
         bg(ctx, v, c);
@@ -216,7 +217,7 @@ public class WidgetKit {
         boolean dk = RoutineWidgetProvider.dark(ctx, c);
         JSONObject d = RoutineWidgetProvider.data(ctx);
         return new int[]{
-            hex(d.optString(dk ? "tintD" : "tintL"), dk ? 0xFF223A31 : 0xFFE2F4EC),
+            dk ? WidgetKit2.softDark(RoutineWidgetProvider.colors(ctx, c)[4]) : hex(d.optString("tintL"), 0xFFE2F4EC),
             hex(d.optString(dk ? "accentDarkD" : "accentDarkL"), dk ? 0xFFBFE6D4 : 0xFF2F6B55)
         };
     }

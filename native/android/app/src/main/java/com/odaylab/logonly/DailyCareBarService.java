@@ -41,7 +41,7 @@ public class DailyCareBarService extends RemoteViewsService {
             boolean dk = RoutineWidgetProvider.dark(ctx, cfg);
             WidgetKit.SYS_FONT = "system".equals(cfg.optString("face", "app"));
             int[] s = WidgetKit2.dcBoxSize(ctx, id);
-            v.setInt(R.id.dcBox, "setColorFilter", dk ? 0xFF2A322F : 0xFFFFFFFF);
+            v.setInt(R.id.dcBox, "setColorFilter", dk ? 0xFF2C3531 : 0xFFFFFFFF);
             v.setInt(R.id.dcBox, "setImageAlpha", dk ? 255 : 235);
             v.setImageViewBitmap(R.id.dcImg, WidgetKit2.dcBox(ctx, it, s[0], s[1], dk));
             int fg = WidgetKit.hex(it.optString(dk ? "fgD" : "fg"), 0xFF3F9C7C), bg = WidgetKit.hex(it.optString(dk ? "bgD" : "bg"), 0xFFE8F3EE);
@@ -53,9 +53,9 @@ public class DailyCareBarService extends RemoteViewsService {
                 v.setViewVisibility(b[k][0], on ? View.VISIBLE : View.GONE);
                 if (!on) continue;
                 JSONObject qq = q.optJSONObject(k);
-                int box = dk ? 0xFF2A322F : 0xFFFFFFFF;
-                v.setInt(b[k][1], "setColorFilter", mix(box, fg, dk ? 0.30f : 0.16f));
-                v.setImageViewBitmap(b[k][2], WidgetKit.txt(ctx, 11f, true, fg, qq.optString("l"), 0));
+                int box = dk ? 0xFF2C3531 : 0xFFFFFFFF;
+                v.setInt(b[k][1], "setColorFilter", mix(box, fg, dk ? 0.38f : 0.18f));
+                v.setImageViewBitmap(b[k][2], WidgetKit.txt(ctx, 13f, true, dk ? 0xFFF0F4F2 : fg, qq.optString("l"), 0));
                 Intent f = qq.optInt("p") == 1
                     ? new Intent().putExtra("rid", "__dc:" + it.optString("id")).putExtra("kind", "input")
                     : new Intent().putExtra("rid", it.optString("id")).putExtra("kind", "dcadd").putExtra("v", qq.optDouble("v", 1));

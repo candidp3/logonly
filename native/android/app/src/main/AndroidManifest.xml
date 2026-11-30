@@ -62,6 +62,8 @@
         </receiver>
         <service android:name=".DailyCareBarService" android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <service android:name=".CalListService" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
         <service android:name=".CalMonthService" android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
         <service android:name=".RoutineWidgetService" android:exported="false"
