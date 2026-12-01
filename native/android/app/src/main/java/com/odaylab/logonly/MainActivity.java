@@ -106,6 +106,11 @@ public class MainActivity extends BridgeActivity {
                     });
                 }
             }, "LogonlyTTS");
+            // 웹이 처음 열릴 때 폰 아래 바 높이를 물어봄
+            getBridge().getWebView().addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public int navInset() { return navPx; }
+            }, "LogonlyUi");
             // 홈 화면 위젯: 오늘 시간대별 루틴을 넘겨받아 위젯을 새로 그림
             getBridge().getWebView().addJavascriptInterface(new Object() {
                 @JavascriptInterface
@@ -238,6 +243,8 @@ public class MainActivity extends BridgeActivity {
 
     /** 키보드가 웹 화면을 얼마나 가리는지(CSS px) 웹에 알려줌 → 아래쪽 입력칸이 키보드 위로 보이게 */
     private int lastKbPx = -1;
+    private volatile int navPx = 0;
+    private int lastNavPx = -1;
     private void watchKeyboard() {
         final View decor = getWindow().getDecorView();
         decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
@@ -255,6 +262,15 @@ public class MainActivity extends BridgeActivity {
                 int overlap = ime > 0 ? Math.max(0, loc[1] + wv.getHeight() - kbTop) : 0;
                 float d = getResources().getDisplayMetrics().density;
                 int css = Math.round(overlap / d);
+                // 폰 아래 바(내비게이션 바)가 웹 화면을 가리는 높이 → 아래쪽 창의 버튼이 바 위로 오게
+                int nav = wi.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+                int navOverlap = Math.max(0, loc[1] + wv.getHeight() - (dloc[1] + decor.getHeight() - nav));
+                int navCss = Math.round(navOverlap / d);
+                navPx = navCss;
+                if (navCss != lastNavPx) {
+                    lastNavPx = navCss;
+                    getBridge().getWebView().evaluateJavascript("window.__lgNav&&window.__lgNav(" + navCss + ")", null);
+                }
                 if (css == lastKbPx) return;
                 lastKbPx = css;
                 getBridge().getWebView().evaluateJavascript("window.__lgKb&&window.__lgKb(" + css + ")", null);
