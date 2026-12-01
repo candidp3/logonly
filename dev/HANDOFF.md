@@ -2,6 +2,13 @@
 
 새 채팅에서 이 파일을 먼저 읽고 이어서 작업한다. 사용자에게는 한국어로, 짧게 답한다.
 
+
+## 2026-12-02 코드 정리 (먼저 읽기)
+- index.html 하나였던 앱을 `css/`·`js/` 로 나눴음. 구조·규칙·도구는 **dev/ARCHITECTURE.md**, 영역별 위치는 **dev/CODEMAP.md**.
+- 수정은 이제 index.html 이 아니라 영역 파일에: `python3 dev/apply.py <저장소> 수정.js 수정.css [--to 영역]` (기본 input).
+- 바꾼 뒤 `dev/compare.py` 로 기준(바꾸기 전 커밋)과 비교해서 바꾸려던 화면만 달라졌는지 확인.
+- 다음 영역 작업(입력 방식별 특성화 · 그래프 · 캘린더 · 위젯)은 '그 영역 층을 먼저 한 파일로 모으고' 고침.
+
 ## 1. 프로젝트
 
 - 로그온리(LOGONLY, 개발자 이름 Oday Lab): 개인용 PWA "Routine Check"를 바탕으로 만든 안드로이드 앱(Capacitor).
@@ -22,8 +29,8 @@
 
 - 고친 내용은 두 저장소 모두에 반영한다. 단, 네이티브(위젯·알림 등)나 스토어 전용 기능은 logonly에만.
 - 커밋·푸시는 Claude가 직접 한다. 푸시할 때마다 서비스워커 버전을 올린다:
-  - `logonly/sw.js` → `rc-store-vNNN` (현재 v170)
-  - `routine-check/sw.js` → `routine-check-v6-NNN` (현재 v6-185)
+  - `logonly/sw.js` → `rc-store-vNNN` (현재 v171)
+  - `routine-check/sw.js` → `routine-check-v6-NNN` (현재 v6-186)
 - 사용자에게 "사이트 데이터 삭제"를 하라고 절대 말하지 않는다.
 - 개인 데이터·기능을 임의로 바꾸지 않는다. 데이터 안전이 최우선(기존 기록과 항상 호환).
 - 압박 없는 앱(달성 강요·빨간 경고 없음). 알림은 기본 꺼짐.

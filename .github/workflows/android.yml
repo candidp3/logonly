@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - index.html
+      - css/**
+      - js/**
       - sw.js
       - manifest.json
       - native/**

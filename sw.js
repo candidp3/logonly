@@ -1,5 +1,5 @@
-const CACHE='rc-store-v170';
-const ASSETS=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./pretendard-sub.woff2'];
+const CACHE='rc-store-v171';
+const ASSETS=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./pretendard-sub.woff2','./css/base.css','./css/app.css','./css/input.css','./js/a.js','./js/b.js','./js/input.js'];
 
 self.addEventListener('install',e=>{
   self.skipWaiting();
