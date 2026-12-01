@@ -34,6 +34,15 @@ public class CalendarBridge {
 
     @JavascriptInterface public boolean hasPerm() { return ok(); }
 
+    /** 연결 해제: 폰 권한도 돌려줌 (안드로이드 13+, 앱을 완전히 닫으면 꺼짐) */
+    @JavascriptInterface
+    public boolean revoke() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            try { act.revokeSelfPermissionsOnKill(java.util.Arrays.asList(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)); return true; } catch (Exception ignored) {}
+        }
+        return false;
+    }
+
     @JavascriptInterface
     public void requestPerm() {
         act.runOnUiThread(() -> ActivityCompat.requestPermissions(act,

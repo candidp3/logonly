@@ -5221,7 +5221,7 @@ const LIFE_DEFAULT_ROUTINES = [
   {id:"morning_stretch",name:"스트레칭",icon:"⟪pulse⟫",type:"time",block:"morning",recurrence:"daily",days:[],target:10,unit:"분",maxDuration:10,enabled:true,order:10},
   {id:"lunch_meal",name:"점심식사",icon:"⟪bowl⟫",type:"check",block:"lunch",recurrence:"daily",days:[],target:null,unit:"",maxDuration:null,enabled:true,order:10},
   {id:"lunch_walk",name:"식후 걷기",icon:"⟪shoe⟫",type:"time",block:"lunch",recurrence:"daily",days:[],target:20,unit:"분",maxDuration:20,enabled:true,order:20},
-  {id:"afternoon_work",name:"업무 / 공부",icon:"⟪laptop⟫",type:"check",block:"afternoon",recurrence:"weekday",days:[],target:null,unit:"",maxDuration:null,enabled:true,order:10},
+  {id:"afternoon_work",name:"햇볕 쬐기",icon:"⟪sun⟫",type:"check",block:"afternoon",recurrence:"daily",days:[],target:null,unit:"",maxDuration:null,enabled:true,order:10},
   {id:"evening_dinner",name:"저녁식사",icon:"⟪salad⟫",type:"check",block:"evening",recurrence:"daily",days:[],target:null,unit:"",maxDuration:null,enabled:true,order:10},
   {id:"evening_exercise",name:"운동",icon:"⟪dumbbell⟫",type:"check",block:"evening",recurrence:"daily",days:[],target:null,unit:"",maxDuration:null,enabled:true,order:20},
   {id:"free_read",name:"독서",icon:"⟪book⟫",type:"time",block:"free",recurrence:"free",days:[],target:null,unit:"분",maxDuration:null,enabled:true,order:10},
@@ -13673,6 +13673,14 @@ html.lgWQ .tplMake,html.lgWQ .tplLinks button[onclick^="tplEdit"]{display:none!i
 #routineActionSheet.ipTwo #routineActionButtons>button:first-child,#routineActionSheet.ipTwo #routineActionButtons button.primary{background:var(--rc-solid,var(--rc-g))!important;color:#fff!important;border:0!important}
 #routineActionSheet .routineActionCancel{border-radius:14px;background:var(--rc-soft);border:0;height:46px;margin-top:10px;width:100%;font-weight:600;color:var(--rc-tx)}
 
+.lgLinkHint{font-size:var(--fs-1);color:var(--rc-tx2);text-align:center;margin:-4px 0 10px}
+.lgLinkRow{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--rc-line2,var(--rc-line));font-size:var(--fs-2)}
+.lgLinkRow input{width:18px;height:18px;accent-color:var(--rc-g);flex:none}
+.lgLinkRow span{display:flex;flex-direction:column;min-width:0;word-break:break-all}
+.lgLinkRow small{font-size:11px;color:var(--rc-tx2)}
+#lgCalSetRow{position:relative}
+.lgCalOff{position:absolute;right:12px;top:50%;transform:translateY(-50%);border:0;background:var(--rc-soft);color:#c4554d;border-radius:99px;padding:6px 11px;font:inherit;font-size:var(--fs-1)}
+
 </style>
 <div id="obRoot" class="hide" role="dialog" aria-modal="true" aria-label="시작 안내">
   <div class="obTop">
@@ -13696,7 +13704,7 @@ const OB_CARE=[
   {id:'condition',ic:'smile',name:'오늘의 컨디션',desc:'다섯 가지 얼굴 중 하나만 톡',ex:'오늘 컨디션: 좋음',on:true,noTarget:true},
   {id:'protein',ic:'dumbbell',name:'식단 챙기기 (단백질)',desc:'다이어트·운동 중 단백질 섭취량',ex:'닭가슴살 먹고 +20g',unit:'g',step:10,min:10,max:300,def:80,on:false}
 ];
-const OB_ROUTINE_IC={breakfast_brush:'tooth',breakfast_water:'drop',breakfast_meal:'egg',morning_stretch:'pulse',lunch_meal:'bowl',lunch_walk:'shoe',afternoon_work:'laptop',evening_dinner:'salad',evening_exercise:'dumbbell'};
+const OB_ROUTINE_IC={breakfast_brush:'tooth',breakfast_water:'drop',breakfast_meal:'egg',morning_stretch:'pulse',lunch_meal:'bowl',lunch_walk:'shoe',afternoon_work:'sun',evening_dinner:'salad',evening_exercise:'dumbbell'};
 const OB_BLOCK_NAME={breakfast:'아침',morning:'오전',lunch:'점심',afternoon:'오후',evening:'저녁'};
 const OB_FEATURES=[
   {id:'freetime',ic:'timer',name:'취미 타이머',desc:'독서·운동처럼 여유 있을 때 하는 활동 기록',ex:'독서 32분 · 운동 ✓'},
@@ -15820,7 +15828,11 @@ function pjTapTask(e,pid,tid){
     const pick=await new Promise(res=>{
       const acts=[{label:`가장 최근 백업 · ${fmt(latest.modifiedTime)}`,kind:'primary',run:()=>res(latest)}];
       days.slice(0,KEEP).forEach(f=>acts.push({label:`${f.name.slice(8,18).replace(/-/g,'.')} 백업 · ${fmt(f.modifiedTime)}`,run:()=>res(f)}));
-      try{showRoutineActionSheet('어느 백업을 불러올까요?',acts);}catch(e){res(latest);}
+      /* 고르지 않고 닫으면 멈추지 않고 그냥 돌아가기 */
+      let done=false;const fin=v=>{if(done)return;done=true;window.__cbPickCancel=null;res(v);};
+      acts.forEach((a,i)=>{a.run=(f=>()=>fin(f))(i===0?latest:days[i-1]);});
+      window.__cbPickCancel=()=>setTimeout(()=>fin(null),0);
+      try{showRoutineActionSheet('어느 백업을 불러올까요?',acts);}catch(e){fin(latest);}
     });
     if(!pick)return;
     let p;
@@ -18606,6 +18618,55 @@ if(LG_WQ){
 /* 위젯 시간대 이름: 내가 정한 이름이 있으면 그 이름 (없으면 짧은 기본 이름) */
 (function(){const base=lgWidgetData;lgWidgetData=function(){const d=base.apply(this,arguments);try{const nm=lifeBlockPrefs().names||{};(d.blocks||[]).forEach(b=>{const n=String(nm[b.id]||'').trim();if(n)b.label=n;});}catch(e){}return d;};})();
 
+/* ===== 구글 캘린더 '연결' 상태 (2026-12-01): 폰 권한 + 앱에서 연결함 — 초기화하면 연결도 풀림, 연결할 때 볼 계정 고르기, 연결 해제 ===== */
+(function(){
+  const N=window.LogonlyCal;if(!N||N.__proxy)return;
+  const L='lgCalLinked_v1';
+  try{if(localStorage.getItem(L)===null&&N.hasPerm()&&(localStorage.getItem('lgCalPrefs_v1')||localStorage.getItem('lgCalMode_v1')))localStorage.setItem(L,'1');}catch(e){}
+  const linked=()=>{try{return localStorage.getItem(L)==='1';}catch(e){return false;}};
+  const P={__proxy:true};
+  ['calendars','events','add','update','remove','sync','event','setAlarms','revoke'].forEach(k=>{P[k]=function(){try{return N[k].apply(N,arguments);}catch(e){return k==='calendars'||k==='events'?'[]':false;}};});
+  P.hasPerm=()=>{try{return N.hasPerm()&&linked();}catch(e){return false;}};
+  P.nativePerm=()=>{try{return N.hasPerm();}catch(e){return false;}};
+  P.requestPerm=()=>{
+    if(P.nativePerm()){setTimeout(()=>window.lgCalLinkAsk&&lgCalLinkAsk(),0);return;}
+    try{N.requestPerm();}catch(e){}
+    let n=0;const t=setInterval(()=>{n++;if(P.nativePerm()){clearInterval(t);window.lgCalLinkAsk&&lgCalLinkAsk();}else if(n>120)clearInterval(t);},600);
+  };
+  window.LogonlyCal=P;
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  /* 연결할 때: 어떤 계정의 일정을 볼지 */
+  window.lgCalLinkAsk=function(){
+    let cals=[];try{cals=JSON.parse(N.calendars()||'[]').filter(c=>c.sync!==false);}catch(e){}
+    const accs=[...new Set(cals.map(c=>c.account||'이 폰'))];
+    const finish=hide=>{
+      try{localStorage.setItem(L,'1');localStorage.setItem('lgCalUse_v1','1');const p=JSON.parse(localStorage.getItem('lgCalPrefs_v1')||'{}');p.hideAcc={};hide.forEach(a=>p.hideAcc[a]=true);localStorage.setItem('lgCalPrefs_v1',JSON.stringify(p));}catch(e){}
+      document.getElementById('lgLinkSheet')?.remove();
+      try{renderLifeCalendar();}catch(e){}try{renderBackupStatus();}catch(e){}try{lgWidgetSync();}catch(e){}
+      try{appToast('구글 캘린더를 연결했어요');}catch(e){}
+    };
+    if(accs.length<=1){finish([]);return;}
+    const s=document.createElement('div');s.id='lgLinkSheet';s.className='routineActionOverlay';
+    s.innerHTML=`<div class="routineInputCard" role="dialog" aria-modal="true"><div class="routineActionTitle">어떤 계정의 일정을 볼까요?</div>
+      <div class="lgLinkHint">나중에 캘린더 목록에서 바꿀 수 있어요.</div>
+      ${accs.map((a,i)=>`<label class="lgLinkRow"><input type="checkbox" checked data-a="${esc(a)}"><span>${esc(a)}<small>${cals.filter(c=>(c.account||'이 폰')===a).length}개 캘린더</small></span></label>`).join('')}
+      <div class="routineInputActions"><button type="button" class="lgLinkNo">나중에</button><button type="button" class="primary lgLinkOk">연결</button></div></div>`;
+    document.body.appendChild(s);
+    s.querySelector('.lgLinkNo').onclick=()=>s.remove();
+    s.querySelector('.lgLinkOk').onclick=()=>{const off=[...s.querySelectorAll('input[data-a]')].filter(x=>!x.checked).map(x=>x.dataset.a);if(off.length===accs.length){appAlert('계정을 하나 이상 골라 주세요.');return;}finish(off);};
+  };
+  /* 연결 해제 */
+  window.lgCalUnlink=async function(){
+    if(!await appConfirm('구글 캘린더 연결을 해제할까요?\n앱에서 일정이 더 이상 보이지 않아요. 구글 캘린더의 일정은 그대로 있어요.',{ok:'해제'}))return;
+    try{['lgCalLinked_v1','lgCalPrefs_v1','lgCalUse_v1'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('lgCalMode_v1','routine');}catch(e){}
+    const rv=P.revoke();
+    try{renderLifeCalendar();}catch(e){}try{renderBackupStatus();}catch(e){}try{lgWidgetSync();}catch(e){}
+    appToast(rv?'연결을 해제했어요. 앱을 완전히 닫으면 폰 권한도 꺼져요':'연결을 해제했어요');
+  };
+  /* 전체 초기화하면 폰 권한도 돌려줌 */
+  try{const pc=preserveAutoBackupsWhileClearing;preserveAutoBackupsWhileClearing=function(){const r=pc.apply(this,arguments);try{P.revoke();}catch(e){}return r;};}catch(e){}
+})();
+
 /* ===== 캘린더: 루틴 | 일정 전환 — 폰의 구글 캘린더 일정 보기·추가·수정·삭제 (2026-11-27, 앱 전용) ===== */
 (function(){
   if(!window.LogonlyCal)return;
@@ -18840,8 +18901,10 @@ if(LG_WQ){
   }
   function hint(){
     const h=document.getElementById('lgCalSetHint');if(!h)return;
-    if(!C.hasPerm()){h.textContent='연결 안 됨 · 눌러서 폰의 구글 캘린더와 연결';return;}
-    h.textContent=(window.lgCalUseOn&&!lgCalUseOn())?'연결됨 · 캘린더에서 일정 보기 꺼 둠':'연결됨 · 보일 캘린더 · 색 · 동기화';
+    if(!C.hasPerm()){h.textContent='연결 안 됨 · 눌러서 폰의 구글 캘린더와 연결';document.getElementById('lgCalOff')?.remove();return;}
+    h.textContent=(window.lgCalUseOn&&!lgCalUseOn())?'연결됨 · 캘린더에서 일정 보기 꺼 둠':'연결됨 · 보일 계정·캘린더 · 색 · 동기화';
+    let u=document.getElementById('lgCalOff');const r=document.getElementById('lgCalSetRow');
+    if(!u&&r){u=document.createElement('button');u.type='button';u.id='lgCalOff';u.className='lgCalOff';u.textContent='연결 해제';u.onclick=e=>{e.stopPropagation();lgCalUnlink();};r.appendChild(u);}
   }
   const rb=renderBackupStatus;renderBackupStatus=function(){const r=rb.apply(this,arguments);try{row();}catch(e){}return r;};
   try{row();}catch(e){}
@@ -20507,6 +20570,12 @@ function lgWidgetDcAdd(id,v,date,at){try{adjustDailyCareForDate(date||lifeLogKey
     if(isFree&&name)setTimeout(()=>{try{const n=loadLifeRoutines().find(x=>!before.has(x.id)&&x.block==='free');if(n&&typeof hbAfterNewFt==='function')hbAfterNewFt(n.id);}catch(e){}},250);
     return res;
   };
+})();
+
+/* 고르기 창을 그냥 닫으면 기다리던 쪽에 알려 주기 (구글 백업 고르기에서 멈추던 문제) */
+(function(){
+  const c=closeRoutineActionSheet;
+  closeRoutineActionSheet=function(){const r=c.apply(this,arguments);try{window.__cbPickCancel&&window.__cbPickCancel();}catch(e){}return r;};
 })();
 
 </script>
