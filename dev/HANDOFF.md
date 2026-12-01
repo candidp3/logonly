@@ -22,8 +22,8 @@
 
 - 고친 내용은 두 저장소 모두에 반영한다. 단, 네이티브(위젯·알림 등)나 스토어 전용 기능은 logonly에만.
 - 커밋·푸시는 Claude가 직접 한다. 푸시할 때마다 서비스워커 버전을 올린다:
-  - `logonly/sw.js` → `rc-store-vNNN` (현재 v163)
-  - `routine-check/sw.js` → `routine-check-v6-NNN` (현재 v6-178)
+  - `logonly/sw.js` → `rc-store-vNNN` (현재 v164)
+  - `routine-check/sw.js` → `routine-check-v6-NNN` (현재 v6-179)
 - 사용자에게 "사이트 데이터 삭제"를 하라고 절대 말하지 않는다.
 - 개인 데이터·기능을 임의로 바꾸지 않는다. 데이터 안전이 최우선(기존 기록과 항상 호환).
 - 압박 없는 앱(달성 강요·빨간 경고 없음). 알림은 기본 꺼짐.
@@ -83,6 +83,7 @@ git clone https://github.com/candidp3/logonly && git clone https://github.com/ca
   - 시작~끝: 루틴 `r.rsl`/`r.rel`(시작·끝 이름). 기록 창은 `rmRangeOpen(title,init,cb,{sl,el,goal,noDel})` 하나, 데일리케어 수면 직접 기록도 이 창.
   - 메모 틀 추가 칸: 필드에 `x:1`, 저장 모양 `… | 칸 이름: 값`. 칸 직접 고치기 창(`tplEdRender` 새로 씀) = 기본 칸(세부·함께 적기) + 추가 칸.
   - 창 안 드롭박스는 자동으로 `enhanceSubSelect`(시간대 드롭박스 모양).
+- 입력창 통일 2: 목표 문구는 `goalLine(kind,v,t,u)` 하나(목록 + 데일리케어 카드). 숫자·단계는 기록 후 눌러도 기록 창 바로(맨 위 지금 기록). 시작~끝 기록 창은 기록 창(`routineInputSheet`, mode 'range'). 누적 기록 `r.alsoBlocks`(다른 시간대에 복사본 줄). 메모 틀 기본 칸도 순서 바꾸기(라벨로 저장·읽기라 순서 무관), 추가 칸 표시는 '칸 이름 값'.
 - 식사 루틴 + 메모 틀: 언제·어디서 = 식사시간·식사장소(`mealTime`, `place`), 메모 글에는 안 넣음.
 
 ## 6. 다음 할 일
