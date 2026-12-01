@@ -154,7 +154,7 @@ public class WidgetConfigActivity extends Activity {
                 cb.setPadding(dp(4), dp(8), 0, dp(8));
                 try { cb.setButtonTintList(ColorStateList.valueOf(cAcc)); } catch (Exception ignored) {}
                 cb.setChecked(sel.isEmpty() || sel.contains(id));
-                cb.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
+                cb.setOnCheckedChangeListener((CompoundButton cbv, boolean on) -> {
                     if (sel.isEmpty()) for (int k = 0; k < dc.length(); k++) sel.add(dc.optJSONObject(k).optString("id"));
                     if (on && !sel.contains(id)) sel.add(id);
                     if (!on) sel.remove(id);
