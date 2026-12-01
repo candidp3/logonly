@@ -263,7 +263,9 @@ public class MainActivity extends BridgeActivity {
                 float d = getResources().getDisplayMetrics().density;
                 int css = Math.round(overlap / d);
                 // 폰 아래 바(내비게이션 바)가 웹 화면을 가리는 높이 → 아래쪽 창의 버튼이 바 위로 오게
-                int nav = wi.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+                int nav = Math.max(wi.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+                        Math.max(wi.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom,
+                                 wi.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom));
                 int navOverlap = Math.max(0, loc[1] + wv.getHeight() - (dloc[1] + decor.getHeight() - nav));
                 int navCss = Math.round(navOverlap / d);
                 navPx = navCss;
