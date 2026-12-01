@@ -1,0 +1,83 @@
+# 로그온리 작업 인수인계 (2026-12-01 기준)
+
+새 채팅에서 이 파일을 먼저 읽고 이어서 작업한다. 사용자에게는 한국어로, 짧게 답한다.
+
+## 1. 프로젝트
+
+- 로그온리(LOGONLY, 개발자 이름 Oday Lab): 개인용 PWA "Routine Check"를 바탕으로 만든 안드로이드 앱(Capacitor).
+- 저장소 두 개 (둘 다 candidp3 계정):
+  - `logonly` = 판매용(스토어). 패키지 `com.odaylab.logonly`. 네이티브 코드는 `native/android/`.
+  - `routine-check` = 개인용 PWA. 사용자 본인이 매일 씀.
+- 두 저장소 모두 단일 파일 `index.html` 구조. 기능 수정은 패치 JS/CSS를 `</script>`, `</style>` 바로 앞에 덧붙이는 방식(`dev/apply.py`).
+
+## 2. 일정
+
+- 비공개 테스트: Play 개인 계정, 테스터 12명 × 14일, 12/12 전후 시작.
+- 정식 출시: 2026-12-30.
+- 테스트 전 개발(기록 방식 통일, 일정 캘린더 2, 위젯 전체, 입력창 다듬기)은 거의 끝남. 지금은 사용자가 화면을 하나씩 보며 고칠 점을 보내는 단계.
+- 그다음: 출시용 AAB, 스토어 문구·이미지, 개인정보처리방침, 데이터 보안·건강 앱 신고, 비공개 테스트 등록.
+- 출시 후: 사용자 유형 온보딩(캐릭터), 통합 위젯, 퀵로그·데일리케어 '자세히 쓰기', 퀵로그 타이머 알림바.
+
+## 3. 꼭 지킬 규칙
+
+- 고친 내용은 두 저장소 모두에 반영한다. 단, 네이티브(위젯·알림 등)나 스토어 전용 기능은 logonly에만.
+- 커밋·푸시는 Claude가 직접 한다. 푸시할 때마다 서비스워커 버전을 올린다:
+  - `logonly/sw.js` → `rc-store-vNNN` (현재 v160)
+  - `routine-check/sw.js` → `routine-check-v6-NNN` (현재 v6-175)
+- 사용자에게 "사이트 데이터 삭제"를 하라고 절대 말하지 않는다.
+- 개인 데이터·기능을 임의로 바꾸지 않는다. 데이터 안전이 최우선(기존 기록과 항상 호환).
+- 압박 없는 앱(달성 강요·빨간 경고 없음). 알림은 기본 꺼짐.
+- 사용자가 "적용하지 말고 / 설명만"이라고 하면 설명만 한다.
+- 개발자용 설명은 빼고, 앱 안 안내 문구는 아주 짧게.
+- 팝업(기록 입력 창 등)은 아래에서 올라오는 시트가 아니라 화면 가운데.
+- 글씨 크기·간격·버튼 크기를 통일, 불필요하게 큰 버튼 금지, 가능하면 한 줄에 칸 2개.
+- 효율적으로: 빌드는 묶어서, 결정은 단계당 한 번만 묻기, 큰 시각 변경만 시안 보여주기.
+- 테스트용 백업 파일(사용자 개인 데이터)은 저장소에 절대 커밋하지 않고, 작업이 끝나면 지운다.
+
+## 4. 작업 방법
+
+```bash
+# 클론 (두 저장소를 같은 폴더 아래에)
+git clone https://github.com/candidp3/logonly && git clone https://github.com/candidp3/routine-check
+# 패치 적용: python3 logonly/dev/apply.py <index.html> <patch.js|-> [patch.css]
+# 문법 검사: bash logonly/dev/check.sh <index.html>
+# 로컬 서버: bash logonly/dev/srv.sh   (8771=logonly, 8772=routine-check)
+# 화면 전체 점검: BK=/path/backup.json python3 logonly/dev/smoke.py
+# 루틴 편집 창 상태별 캡처: BK=... python3 logonly/dev/ed2.py 8771 tag
+```
+- 브라우저 테스트는 Playwright + `/usr/bin/google-chrome`. 사용자 백업 JSON의 `localStorage`를 init script로 넣어 실제 데이터로 확인한다. 백업 파일이 없으면 사용자에게 테스트용으로 첨부를 부탁한다.
+- 래퍼 패턴: `const o=fn; fn=function(){...; return o.apply(this,arguments)}`.
+- routine-check에서는 패치가 DOM보다 먼저 실행될 수 있으니 DOMContentLoaded 대비를 넣는다.
+- 안드로이드 빌드: logonly에 푸시하면 GitHub Actions(`android.yml`)가 테스트 APK를 만든다.
+  ```bash
+  id=$(gh run list --limit 1 --json databaseId -q '.[0].databaseId'); gh run watch $id --exit-status
+  # 실패 시: gh run view $id --log-failed
+  ```
+  APK: https://github.com/candidp3/logonly/releases/download/android-test/logonly-test.apk
+- 커밋 메시지 끝에 Co-Authored-By 줄을 붙인다(시스템 안내를 따름).
+
+## 5. 주요 코드 위치 (index.html)
+
+- 루틴 종류 `rType`: `free`=메모, `time`, `count`, `numeric`, `mood`.
+- 기록 방식 선택: `RMS` 상태, `rmHtml` / `rmRender` / `rmPick` / `rmSub` / `rmAllowed` / `RM_S`. 편집 창 클래스 `ufNameRow`, `ufTypeBox`, `ufLabel`, `edRow2`, `edRow3`, `edG`.
+- 기록 틀(템플릿): `tplGet(rid)`, `tplSet(rid, t|null)`, `tplParse`, `tplCompose`, `tplRender`, `tplEdit`.
+  - 칸 종류: `pick | text | multi | people | time | bar`.
+- **메모 세부(최신, patch_bx/by/ca)**
+  - 태그 기록(`tag`), 항목별 기록(`item`), 자유 기록(`free`). 함께 적기: 언제·어디서·누구랑.
+  - 새 방식의 틀은 `m:1` 표시가 있고 `mk`(종류), `mw`, `mp`, `mh`(함께 적기 켜짐)를 가짐. 관련 함수: `mtInfer`, `mtFields`, `mtFormat`.
+  - 저장 모양: `메모 with 누구 · 누구 | 장소 | 19:00`. `m:1` 틀은 자체 parse/compose를 씀.
+  - 입력 창은 식사 창처럼: 이름표는 위, 칸 높이 38, 언제와 어디서는 한 줄(`.tplCompact`, `.tplHalf`).
+  - 루틴 목록(`lifeMetaHTML`)과 캘린더(`.mtCal`)는 식사처럼 왼쪽 "메모 with 누구", 오른쪽 "장소 | 시간".
+  - 기록 틀 창(`tplEdit`)도 같은 선택 화면. 예전 고급 편집기는 "칸 직접 고치기"(`tplEditAdvanced`).
+- 입력 시트 꾸밈: patch_bp(`.ipHd`, `fold()`, `.ipMore`).
+- 캘린더: `renderCalendarDetail`, `buildCalendarDayRecord`, `calendarMealSummary`. 구글 캘린더 연동은 `window.LogonlyCal` 프록시.
+- 취미(HOBBY) 메뉴: patch_hb2(감상/활동 묶음, `hobbyWorks_v1`).
+- 위젯(네이티브): `WidgetKit.java`, `WidgetKit2.java`, 각 Provider와 Service, `WidgetConfigActivity`, `WidgetInputActivity`.
+  - RemoteViews에서는 그냥 `<View>`를 쓰면 안 되고 `FrameLayout`을 써야 한다.
+  - 위젯 높이는 고정: 2×1은 0.75, 4×1과 2×2는 0.85, 달력은 0.94.
+
+## 6. 다음 할 일
+
+- 사용자가 방금 받은 메모 기록 입력 창(식사 창 스타일) 수정본을 확인 중. 다음 피드백을 기다린다.
+- 미정: RECORD 화면에서 기록 틀 기록을 어떻게 보여줄지(사용자가 생각해 보기로 함).
+- 피드백 라운드가 끝나면 출시 준비(2장 일정 참고).
