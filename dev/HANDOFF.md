@@ -7,7 +7,7 @@
 - index.html 하나였던 앱을 `css/`·`js/` 로 나눴음. 구조·규칙·도구는 **dev/ARCHITECTURE.md**, 영역별 위치는 **dev/CODEMAP.md**.
 - 수정은 이제 index.html 이 아니라 영역 파일에: `python3 dev/apply.py <저장소> 수정.js 수정.css [--to 영역]` (기본 input).
 - 바꾼 뒤 `dev/compare.py` 로 기준(바꾸기 전 커밋)과 비교해서 바꾸려던 화면만 달라졌는지 확인.
-- 다음 영역 작업(입력 방식별 특성화 · 그래프 · 캘린더 · 위젯)은 '그 영역 층을 먼저 한 파일로 모으고' 고침.
+- 영역 함수(루틴 목록 · 입력창 · 캘린더 · RECORD · 위젯)는 영역 파일(`js/routine.js` `js/input-base.js` `js/calendar.js` `js/record.js` `js/widget.js`)에 '기본 + 번호 감싸기'로 모아 둠. 고칠 땐 영역 파일을 고치거나 큰 번호로 `lgWrap` 추가. a.js 등에 남은 `lgOn(…)` 한 줄은 지우지 말 것. 자세한 건 ARCHITECTURE.md '꼭 지킬 것 2'.
 
 ## 1. 프로젝트
 

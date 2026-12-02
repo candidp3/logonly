@@ -2662,14 +2662,7 @@ function rrRenderYear(){
   ${numericCard}`;
 }
 
-function renderRecordDashboard(){
-  document.querySelectorAll('[data-rperiod]').forEach(x=>x.classList.toggle('on',x.dataset.rperiod===recordPeriod));
-  const nav=document.getElementById('rrNav');
-  if(nav)nav.style.display='flex';
-  if(recordPeriod==='week')rrRenderWeek();
-  else if(recordPeriod==='month')rrRenderMonth();
-  else rrRenderYear();
-}
+/* renderRecordDashboard 는 js/record.js */
 let bookSearchResultsCache=[];
 function clearBookSearchUI(){
   bookSearchResultsCache=[];
@@ -3272,43 +3265,7 @@ function recordFreeRoutine(id){
     value:existing||r.defaultNote||''
   });
 }
-async function toggleLifeRoutine(id){
-  const r=loadLifeRoutines().find(x=>x.id===id);if(!r)return;
-  if(r.legacyKey){
-    const k=lifeLogKey(); const s=getStateForKey(k);
-    s.checks[r.legacyKey]=!s.checks[r.legacyKey];
-    saveStateForKey(k,s);
-    if(k===activeDateKey) state=s;
-    renderLifeGuide();
-    return;
-  }
-  if(r.type==='count'){openCountInput(id);return;}
-  let logs=getLifeDayLogs();const idx=logs.findIndex(x=>x.routineId===id);
-
-  if(r.type==='free'&&idx>=0){
-    if(isMealFreeRoutine(r))mealAdjustAll(lifeLogKey(),logs[idx],-1);
-    logs.splice(idx,1);
-    setLifeDayLogs(logs);
-    renderLifeGuide();renderLifeCalendar();renderRecordDashboard();update();
-    return;
-  }
-  if(r.type==='free'){recordFreeRoutine(id);return;}
-
-  if(idx>=0){
-    logs.splice(idx,1);
-  }else{
-    let value=null,duration=null;
-    if(r.type==='number'){
-      // 구버전 숫자형 데이터 호환: 새 숫자형 생성은 지원하지 않음
-      const raw=await appPrompt(`${r.name}${r.target?` (기본 ${r.target}${r.unit||''})`:''}\n오늘 기록할 값을 입력해 주세요.`,r.target??'');
-      if(raw===null)return; value=raw===''?null:Number(raw); if(raw!==''&&!Number.isFinite(value))return;
-    }else if(r.type==='time'){
-      manualActivityDuration(id);return;
-    }
-    logs.push({routineId:id,completed:true,value,duration,memo:'',loggedAt:new Date().toISOString()});
-  }
-  setLifeDayLogs(logs);renderLifeGuide();renderLifeCalendar();renderRecordDashboard();
-}
+/* toggleLifeRoutine 기본은 js/input-base.js */
 
 
 function loadActivityTimer(){
@@ -3772,22 +3729,7 @@ function renderCalendarSearchControls(){
   summary.classList.remove('hide');
 }
 
-function renderLifeCalendar(){
-  const grid=document.getElementById('calendarGrid'),title=document.getElementById('calendarTitle');if(!grid||!title)return;
-  renderCalendarSearchControls();
-  const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth();
-  title.textContent=`${y}년 ${m+1}월`;
-  const first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate(),today=getLocalDateKey(new Date());
-  const filtering=!!calendarRoutineFilterId||!!calendarSearchText.trim();
-  let html='';for(let i=0;i<first;i++)html+='<button class="calDay blank" tabindex="-1"></button>';
-  for(let d=1;d<=last;d++){
-    const k=calendarKey(y,m,d);
-    const match=filtering?calendarDateMatchesFilter(k):null;
-    const filterClass=filtering?(match?'filterHit':'filterMiss'):'';
-    html+=`<button class="calDay ${k===today?'today':''} ${k===calendarSelectedKey?'selected':''} ${filterClass}" onclick="selectCalendarDate('${k}')">${d}${hasLifeRecord(k)?'<span class="calDot"></span>':''}</button>`;
-  }
-  grid.innerHTML=html;renderCalendarDetail(calendarSelectedKey);
-}
+/* renderLifeCalendar 는 js/calendar.js */
 function moveCalendarMonth(delta){calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+delta,1);calendarSelectedKey=calendarKey(calendarCursor.getFullYear(),calendarCursor.getMonth(),1);renderLifeCalendar();}
 function calendarGoToday(){const d=new Date();calendarCursor=new Date(d.getFullYear(),d.getMonth(),1);calendarSelectedKey=getLocalDateKey(d);renderLifeCalendar();}
 function selectCalendarDate(k){calendarSelectedKey=k;renderLifeCalendar();}
@@ -4099,16 +4041,7 @@ function renderCalendarDayOverview(dateKey){
     <div class="rc-card"><h4 class="rc-section-title">FREE TIME</h4>${freeHtml}</div>
   </div>`;
 }
-function renderCalendarDetail(k){
-  const root=document.getElementById('calendarDetail');if(!root)return;
-  const routines=loadLifeRoutines(),logs=loadLifeLogs()[k]||[],note=loadDailyNotes()[k]||'';
-  const mealSummary=calendarMealSummary(k,routines,logs);
-  const measurements=calendarDayMeasurementSummary(k);
-  root.innerHTML=`${renderCalendarDayOverview(k)}
-    ${mealSummary}
-    <div class="calInfoCard"><h4 class="rc-section-title">NOTE</h4><button type="button" class="calDetailItem calDailyNoteBtn${note?' hasNote':''}" onclick="editCalendarDailyNote('${k}')">${note?escapeLife(note):'기록 없음'}</button></div>
-    ${measurements.length?`<div class="calInfoCard"><h4 class="rc-section-title">HEALTH</h4><div class="calDetailItem">${measurements.map(escapeLife).join(' · ')}</div></div>`:''}`;
-}
+/* renderCalendarDetail 는 js/calendar.js */
 let routineManagerMode='active';
 function routineManagerBlockName(block){return block==='free'?'FREE TIME':(lifeBlockName(block)||'OTHER');}
 function routineManagerRecurrenceText(r){
@@ -4123,16 +4056,7 @@ function setRoutineEnabledFromManager(id,enabled){const list=loadLifeRoutines();
 
 async function deleteRoutineFromManager(id){const r=loadLifeRoutines().find(x=>x.id===id);if(!r)return;if(!await appConfirm(`'${r.name}' 루틴을 삭제할까요? 과거 생활 로그는 그대로 보관해요.`))return;saveLifeRoutines(loadLifeRoutines().filter(x=>x.id!==id));renderInactiveRoutineManager();renderLifeGuide();renderCalendarSearchControls();}
 
-function handleRoutineRowTap(event,id){
-  if(event && event.target && event.target.closest && event.target.closest('button,input,select,textarea,a')) return;
-  const r=loadLifeRoutines().find(x=>x.id===id);if(!r)return;
-  if(r.type==='count'){openCountInput(id);return;}
-  if(r.type==='check'){toggleLifeRoutine(id);return;}
-  if(r.type==='free'){
-    openFreeRoutineActions(id);return;
-  }
-  if(r.type==='time'){openTimeRoutineActions(id);return;}
-}
+/* handleRoutineRowTap 기본은 js/input-base.js */
 function closeRoutineActionSheet(){
   document.getElementById('routineActionSheet')?.classList.add('hide');
 }
@@ -4251,16 +4175,7 @@ function mealMetaParts(r,log){
   const right=[log?.mealTime||'',log?.place||''].filter(Boolean).join(' | ');
   return {left,right};
 }
-function lifeMetaHTML(r){
-  if(isMealFreeRoutine(r)&&!timerElapsedForRoutine(r.id)){
-    const log=getLifeDayLogs().find(x=>x.routineId===r.id),m=mealMetaParts(r,log);
-    if(!m.left&&!m.right)return '';
-    const pl=String(log?.place||'').trim(),tm=String(log?.mealTime||'').trim();
-    const right=(pl||tm)?`<span class="mealMetaR">${pl?`<span class="mealPl">${escapeLife(pl)}</span>`:''}${pl&&tm?'<span class="mealSep">|</span>':''}${tm?`<span class="mealTm">${escapeLife(tm)}</span>`:''}</span>`:'';
-    return `<div class="lifeRoutineMeta mealMetaLine"><span class="mealMetaL">${escapeLife(m.left)}</span>${right}</div>`;
-  }
-  const t=lifeMeta(r);return t?`<div class="lifeRoutineMeta">${escapeLife(t)}</div>`:'';
-}
+/* lifeMetaHTML 기본은 js/input-base.js */
 function setMealValues(log,vals){
   log.proteinG=vals.protein||0;
   const ex={};Object.keys(vals).forEach(id=>{if(id!=='protein'&&vals[id]>0)ex[id]=vals[id];});
@@ -4307,148 +4222,12 @@ function choosePreviousRecord(i){
   }
   closeHistoryPicker();input.focus();
 }
-function openRoutineInputSheet(ctx){
-  if(ctx&&ctx.mode==='time'&&ctx.value!==''&&ctx.value!=null&&Number.isFinite(Number(ctx.value)))ctx.value=Math.round(Number(ctx.value)*10)/10;
-  routineInputContext=ctx;
-  const sheet=document.getElementById('routineInputSheet');
-  const title=document.getElementById('routineInputTitle');
-  const hint=document.getElementById('routineInputHint');
-  const wrap=document.getElementById('routineInputWrap');
-  if(!sheet||!title||!hint||!wrap)return;
-  title.textContent=ctx.title||'';
-  hint.textContent=ctx.hint||'';
-  if(ctx.mode==='snack'){
-    wrap.innerHTML=`<textarea id="routineInputValue" class="routineInputText" rows="2" aria-label="간식 내용" placeholder="예: 아이스라떼, 초코과자"></textarea>`;
-  }else if(ctx.mode==='time'){
-    wrap.innerHTML='<div class="routineInputUnitRow"><input id="routineInputValue" class="routineInputField" type="number" inputmode="decimal" min="0" step="1" aria-label="시간 입력"><span class="routineInputUnit">분</span></div>';
-  }else if(ctx.mode==='count'){
-    const steps=(ctx.target||0)>=500?[100,500,1000]:[10,50,100];
-    wrap.innerHTML=`<div class="routineInputUnitRow"><input id="routineInputValue" class="routineInputField" type="number" inputmode="numeric" min="0" step="1" aria-label="오늘 개수"><span class="routineInputUnit">${escapeLife(ctx.unit||'개')}</span></div><div class="countChips">${steps.map(n=>`<button type="button" onclick="addCountChip(${n})">+${n}</button>`).join('')}<button type="button" onclick="document.getElementById('routineInputValue').value=''">비우기</button></div>`;
-  }else if(ctx.mode==='number'){
-    wrap.innerHTML=`<div class="routineInputUnitRow"><input id="routineInputValue" class="routineInputField" type="number" inputmode="decimal" step="any" aria-label="숫자 입력">${ctx.unit?`<span class="routineInputUnit">${escapeLife(ctx.unit)}</span>`:''}</div>`;
-  }else{
-    wrap.innerHTML='<textarea id="routineInputValue" class="routineInputText" rows="2" aria-label="자유 기록"></textarea>';
-    if(ctx.mode==='free'&&ctx.id){
-      const r=loadLifeRoutines().find(x=>x.id===ctx.id);
-      const meal=isMealFreeRoutine(r);
-      if(meal){
-        const klog=(loadLifeLogs()[ctx.dateKey||lifeLogKey()]||[]).find(x=>x.routineId===ctx.id);
-        document.getElementById('routineInputValue')?.setAttribute('placeholder','메뉴 (예: 닭가슴살 샐러드)');
-        const prevMeals=getPreviousMealRecords(ctx.id);window._mealPrev=prevMeals;
-        let numRow=prevMeals.length?`<div class="mealExtraField mealRecallField"><span aria-hidden="true">&nbsp;</span><button type="button" class="mealRecallBtn" onclick="openHistoryPicker(window._mealPrev,'이전기록')">이전기록 ›</button></div>`:'';
-        mealLinkedIds().forEach(id=>{
-          const d=dailyCareDef(id)||{},v=klog?mealItemValue(klog,id):0;
-          numRow+=`<label class="mealExtraField mealNumField"><span>${escapeLife(d.name||id)}${d.unit?` (${escapeLife(d.unit)})`:''}</span><input id="mealLink_${escapeLife(id)}" data-id="${escapeLife(id)}" class="routineInputField mealLinkInput" type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="${v>0?v:''}"></label>`;
-        });
-        if(numRow)wrap.insertAdjacentHTML('beforeend',`<div class="mealNumRow">${numRow}</div>`);
-        wrap.insertAdjacentHTML('beforeend',`<div class="mealWhenRow"><label class="mealExtraField"><span>식사시간</span><input id="mealTimeInput" class="routineInputField" type="time" value="${escapeLife(klog?.mealTime||'')}"></label><label class="mealExtraField"><span>식사장소</span><input id="mealPlaceInput" class="routineInputField" type="text" maxlength="30" placeholder="선택" value="${escapeLife(klog?.place||'')}"></label></div>`);
-      }
-      if(!meal){
-        const previous=getPreviousFreeRecords(ctx.id);
-        if(previous.length){
-          window._freePrev=previous;
-          wrap.insertAdjacentHTML('beforeend',`<div class="mealHistoryRecall"><button type="button" class="mealHistoryToggle" onclick="openHistoryPicker(window._freePrev,'이전 기록에서 불러오기')"><span>이전 기록에서 불러오기</span><span aria-hidden="true">›</span></button></div>`);
-        }
-      }
-    }
-  }
-  const input=document.getElementById('routineInputValue');
-  input.value=ctx.value??'';
-  sheet.classList.remove('hide');
-  setTimeout(()=>{input.focus();if(input.select)input.select();},30);
-}
+/* openRoutineInputSheet 기본은 js/input-base.js */
 function closeRoutineInputSheet(){
   document.getElementById('routineInputSheet')?.classList.add('hide');
   routineInputContext=null;
 }
-function saveRoutineInputSheet(){
-  const ctx=routineInputContext,input=document.getElementById('routineInputValue');
-  if(!ctx||!input)return;
-  const k=ctx.dateKey||lifeLogKey();
-  if(ctx.mode==='snack'){
-    const memo=input.value.trim();
-    if(!memo){appAlert('간식 내용을 입력해 주세요.');return;}
-    const snacks=loadSnackRecords(),rows=Array.isArray(snacks[k])?snacks[k]:[];
-    const item={text:memo};if(ctx.label)item.label=ctx.label;
-    if(ctx.index===null||ctx.index===undefined)rows.push(item);else rows[ctx.index]=item;
-    snacks[k]=rows;saveSnackRecords(snacks);
-    const calendarEdit=!!ctx.calendarEdit;
-    closeRoutineInputSheet();
-    renderLifeCalendar();
-    if(calendarEdit)renderCalendarDetail(k);
-    return;
-  }
-  const all=loadLifeLogs(),logs=Array.isArray(all[k])?all[k]:[];
-  let idx=logs.findIndex(x=>x.routineId===ctx.id);
-  if(ctx.mode==='dailyNote'){
-    const notes=loadDailyNotes(),note=input.value;
-    if(note.trim())notes[k]=note;else delete notes[k];
-    saveDailyNotes(notes);
-    const calendarEdit=!!ctx.calendarEdit;
-    closeRoutineInputSheet();
-    renderTodayNote();renderLifeCalendar();
-    if(calendarEdit)renderCalendarDetail(k);
-    return;
-  }
-  if(ctx.mode==='time'){
-    const minutes=Number(input.value);
-    if(!Number.isFinite(minutes)||minutes<0){appAlert('0 이상의 숫자를 입력해 주세요.');return;}
-    const current=idx>=0?(Number(logs[idx].duration)||0):0;
-    const total=ctx.timeMode==='add'?current+minutes:minutes;
-    if(total===0){
-      if(idx>=0)logs.splice(idx,1);
-    }else if(idx<0)logs.push({routineId:ctx.id,completed:true,value:null,duration:total,memo:'',loggedAt:new Date().toISOString()});
-    else{logs[idx].completed=true;logs[idx].duration=total;logs[idx].loggedAt=new Date().toISOString();}
-  }else if(ctx.mode==='count'){
-    const n=input.value.trim()===''?0:Number(input.value);
-    if(!Number.isFinite(n)||n<0){appAlert('0 이상의 숫자를 입력해 주세요.');return;}
-    const r=loadLifeRoutines().find(x=>x.id===ctx.id),t=Number(r?.target)||0,partial=t>0&&n<t;
-    if(n===0){if(idx>=0)logs.splice(idx,1);}
-    else{
-      const row={routineId:ctx.id,completed:!partial,value:n,duration:null,memo:'',loggedAt:new Date().toISOString()};
-      if(partial)row.partial=true;
-      if(idx>=0)logs[idx]=row;else logs.push(row);
-    }
-  }else if(ctx.mode==='number'){
-    const raw=input.value.trim(),value=raw===''?null:Number(raw);
-    if(raw!==''&&!Number.isFinite(value)){appAlert('숫자를 입력해 주세요.');return;}
-    if(idx>=0){logs[idx].completed=true;logs[idx].value=value;logs[idx].loggedAt=new Date().toISOString();}
-    else logs.push({routineId:ctx.id,completed:true,value,duration:null,memo:'',loggedAt:new Date().toISOString()});
-  }else{
-    const memo=input.value.trim();
-    const r=loadLifeRoutines().find(x=>x.id===ctx.id);
-    const meal=isMealFreeRoutine(r);
-    let prevVals={},nextVals={};
-    if(meal){
-      const cur=idx>=0?logs[idx]:null;
-      mealLogIds(cur).forEach(id=>{prevVals[id]=mealItemValue(cur,id);});
-      nextVals={...prevVals};
-      for(const inp of document.querySelectorAll('.mealLinkInput')){
-        const id=String(inp.dataset.id||''),raw=String(inp.value??'').trim();
-        if(raw===''){delete nextVals[id];continue;}
-        const n=Number(raw);
-        if(!Number.isFinite(n)||n<0){appAlert(`${(dailyCareDef(id)||{}).name||id}은(는) 0 이상의 숫자로 입력해 주세요.`);return;}
-        if(n>0)nextVals[id]=n;else delete nextVals[id];
-      }
-    }
-    if(idx>=0){
-      logs[idx].completed=true;logs[idx].memo=memo;logs[idx].loggedAt=new Date().toISOString();
-      if(meal){setMealValues(logs[idx],nextVals);setMealMeta(logs[idx]);}
-    }else{
-      const item={routineId:ctx.id,completed:true,value:null,duration:null,memo,loggedAt:new Date().toISOString()};
-      if(meal){setMealValues(item,nextVals);setMealMeta(item);}
-      logs.push(item);
-    }
-    if(meal)new Set([...Object.keys(prevVals),...Object.keys(nextVals)]).forEach(id=>adjustDailyCareForDate(k,id,(nextVals[id]||0)-(prevVals[id]||0)));
-  }
-  if(logs.length)all[k]=logs;else delete all[k];
-  saveLifeLogs(all);
-  const calendarEdit=!!ctx.calendarEdit;
-  closeRoutineInputSheet();
-  update();
-  renderLifeCalendar();renderRecordDashboard();
-  if(calendarEdit)renderCalendarDetail(k);
-}
+/* saveRoutineInputSheet 기본은 js/input-base.js */
 function clearRoutineTimeRecord(id){
   const k=lifeLogKey(),all=loadLifeLogs(),logs=(Array.isArray(all[k])?all[k]:[]).filter(x=>x.routineId!==id);
   if(logs.length)all[k]=logs;else delete all[k];saveLifeLogs(all);
@@ -4579,51 +4358,9 @@ function endFreeTimeDrag(event){
   renderLifeGuide();
 }
 
-function renderLifeGuide(){
-  const root=document.getElementById('lifeGuide');if(!root)return;
-  const routines=loadLifeRoutines();const day=lifeDayFromKey(lifeLogKey());
-  const d=parseDateKeyLocal(lifeLogKey());
-  const dayNames=['일','월','화','수','목','금','토'];
-  const dateLine=document.getElementById('lifeDateLine');if(dateLine)dateLine.textContent=`${lifeLogKey()} (${dayNames[day]})`;
-  const blocks=lifeBlockDefs().map(b=>[b.id,b.name,b.sub]);
-  const renderRow=(r,dragGroup)=>{
-    const lead=`<button class="lifeCheck ${lifeDone(r.id)?'done':''}" onclick="event.stopPropagation();handleRoutineRowTap(null,'${r.id}')">${lifeDone(r.id)?'✓':''}</button>`;
-    const drag=`<button type="button" class="todayDragHandle" aria-label="${escapeLife(r.name)} 순서 변경" title="누른 채 드래그" onpointerdown="startTodayRoutineDrag(event)" onpointermove="moveTodayRoutineDrag(event)" onpointerup="endTodayRoutineDrag(event)" onpointercancel="endTodayRoutineDrag(event)" onclick="event.preventDefault();event.stopPropagation()">☰</button>`;
-    const edit=`<button class="lifeMiniBtn uiActionSm routineEditDots" aria-label="${escapeLife(r.name)} 편집" onclick="event.stopPropagation();openRoutineModal('${r.id}')">···</button>`;
-    return `<div class="lifeRoutine${timerElapsedForRoutine(r.id)?' timing':''}" data-routine-id="${escapeLife(r.id)}" data-block="${escapeLife(r.block)}" data-drag-group="${escapeLife(dragGroup)}" onclick="handleRoutineRowTap(event,'${r.id}')">${lead}<div class="lifeRoutineMain"><div class="lifeRoutineName">${escapeLife(r.icon||'')} ${escapeLife(r.name)}</div>${lifeMetaHTML(r)}</div>${drag}${edit}</div>`;
-  };
-  let html='';
-  for(const [key,title,hint] of blocks){
-    const applicable=routines.filter(r=>r.block===key&&(scheduleApplies(r,lifeLogKey(),{allowFree:true})||lifeRoutineHasRecordOnDate(r,lifeLogKey()))).sort((a,b)=>(a.order||0)-(b.order||0));
-    const common=applicable.filter(r=>!['weekdays','intervalWeeks'].includes(normalizeSchedule(r,{allowFree:true}).kind));
-    const dayOnly=applicable.filter(r=>['weekdays','intervalWeeks'].includes(normalizeSchedule(r,{allowFree:true}).kind));
-    let body=common.length?common.map(r=>renderRow(r,'common')).join(''):'';
-    if(dayOnly.length){
-      body+=`<div class="lifeBlockHint" style="margin:12px 2px 6px;font-weight:var(--fw-3);">${dayNames[day]}요일 루틴</div>${dayOnly.map(r=>renderRow(r,'scheduled')).join('')}`;
-    }
-    if(!body) body='<div class="lifeBlockHint">오늘은 정해진 기본 일정이 없어요.</div>';
-    html+=`<section class="lifeBlock"><div class="lifeBlockHead"><div><div class="lifeBlockTitle">${title}</div><div class="lifeBlockHint">${hint}</div></div></div><div>${body}</div><button class="lifeAddBtn lifeAddRoutineBtn" onclick="openRoutineModal(null,'${key}')">+ 루틴 추가</button></section>`;
-  }
-  const free=routines.filter(r=>r.block==='free'&&r.enabled).sort((a,b)=>(a.order||0)-(b.order||0));
-  html+=`<section class="lifeBlock"><div class="lifeBlockHead"><div><div class="lifeBlockTitle">FREE TIME</div><div class="lifeBlockHint">해야 할 일이 아니라, 오늘 여유가 있을 때 고르는 활동</div></div></div><div class="freeGrid">${free.map(r=>`<div class="freeChipWrap" data-routine-id="${escapeLife(r.id)}"><button class="freeChip ${lifeDone(r.id)?'done':''}${timerElapsedForRoutine(r.id)?' timing':''}" onclick="handleRoutineRowTap(null,'${r.id}')"><span class="freeMainCentered"><span class="ico freeEmoji">${escapeLife(r.icon||'')}</span><span class="freeTypeIcon freeTypeIcon--${freeTypeIconClass(r)}" aria-hidden="true">${freeTypeIcon(r)}</span><span class="freeName">${escapeLife(r.name)}</span></span>${freeDisplayMeta(r)?`<span class="freeMeta">${escapeLife(freeDisplayMeta(r))}</span>`:''}</button><button class="freeEditBtn routineEditDots" aria-label="${escapeLife(r.name)} 편집" onclick="event.stopPropagation();openRoutineModal('${r.id}')">···</button><button type="button" class="freeOrderBtn" aria-label="${escapeLife(r.name)} 순서 변경" title="누른 채 드래그" onpointerdown="startFreeTimeDrag(event)" onpointermove="moveFreeTimeDrag(event)" onpointerup="endFreeTimeDrag(event)" onpointercancel="endFreeTimeDrag(event)" onclick="event.preventDefault();event.stopPropagation()">☰</button></div>`).join('')}${free.length?'':'<div class="lifeBlockHint">SETTING에서 프리타임 항목을 추가할 수 있어요.</div>'}</div></section>`;
-  root.innerHTML=html;
-  renderTodayNote();
-  renderActivityTimerBanner();
-}
+/* renderLifeGuide 기본은 js/routine.js */
 function escapeLife(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function openRoutineModal(id,block){
-  lifeFillBlockSelect(id?(loadLifeRoutines().find(x=>x.id===id)||{}).block:block);
-  const list=loadLifeRoutines();const r=id?list.find(x=>x.id===id):null;
-  document.getElementById('routineModalTitle').textContent=r?'루틴 수정':'루틴 추가';
-  document.getElementById('rId').value=r?.id||'';document.getElementById('rName').value=r?.name||'';document.getElementById('rIcon').value=r?.icon||'';
-  const editableType=r?.type==='number'?'check':(r?.type||(block==='free'?'free':'check'));
-  document.getElementById('rType').value=editableType;document.getElementById('rBlock').value=r?.block||block||'morning';
-  const sch=normalizeSchedule(r||{recurrence:block==='free'?'free':'daily'},{allowFree:true});
-  document.getElementById('rRecurrence').value=sch.kind;document.getElementById('rScheduleEvery').value=sch.every||1;document.getElementById('rScheduleAnchor').value=sch.anchorDate||lifeLogKey();
-  document.getElementById('rTarget').value=r?.type==='time'?(r?.target??''):'';document.getElementById('rCountTarget').value=r?.type==='count'?(r?.target??''):'';document.getElementById('rCountUnit').value=r?.type==='count'?(r?.unit||''):'';document.getElementById('rDefaultNote').value=r?.type==='free'?(r?.defaultNote||''):'';document.getElementById('rIsMeal').checked=!!r?.isMeal;document.getElementById('rCalendarLabel').value=r?.calendarLabel||'';document.getElementById('rOrder').value=r?.order??'';document.getElementById('rEnabled').checked=r?.enabled??true;
-  document.querySelectorAll('input[name="rDay"]').forEach(x=>x.checked=sch.days.includes(Number(x.value)));
-  document.getElementById('routineDeleteBtn').classList.toggle('hide',!r);toggleRoutineDays();toggleRoutineTypeFields();document.getElementById('routineModal').classList.remove('hide');
-}
+/* openRoutineModal 기본은 js/input-base.js */
 function closeRoutineModal(){document.getElementById('routineModal').classList.add('hide');}
 function toggleRoutineDays(){
   const kind=document.getElementById('rRecurrence')?.value||'daily';
@@ -4639,30 +4376,7 @@ function toggleRoutineTypeFields(){
   document.getElementById('rFreeOptions').classList.toggle('hide',type!=='free');
   document.getElementById('rCountOptions')?.classList.toggle('hide',type!=='count');
 }
-function saveRoutineFromModal(){
-  const name=document.getElementById('rName').value.trim();if(!name){appAlert('루틴 이름을 입력해 주세요.');return;}
-  const id=document.getElementById('rId').value||`life_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
-  const kind=document.getElementById('rRecurrence').value;const days=[...document.querySelectorAll('input[name="rDay"]:checked')].map(x=>Number(x.value));
-  if((kind==='weekdays'||kind==='intervalWeeks')&&!days.length){appAlert('표시할 요일을 하나 이상 선택해 주세요.');return;}
-  const num=id=>{const v=document.getElementById(id).value.trim();return v===''?null:Number(v)};
-  const every=Math.max(1,Math.floor(Number(document.getElementById('rScheduleEvery').value)||1));
-  const anchorDate=document.getElementById('rScheduleAnchor').value||lifeLogKey();
-  const type=document.getElementById('rType').value,block=document.getElementById('rBlock').value;
-  const finalKind=block==='free'?'free':kind;
-  const schedule={kind:finalKind,days:finalKind==='weekdays'||finalKind==='intervalWeeks'?days:[],every,anchorDate:['intervalWeeks','intervalMonths'].includes(finalKind)?anchorDate:''};
-  let recurrence=finalKind==='free'?'free':finalKind==='daily'?'daily':'days';
-  let legacyDays=schedule.days;
-  if(finalKind==='weekdays'){
-    const legacyKey=[...days].sort((a,b)=>a-b).join(',');
-    if(legacyKey==='1,2,3,4,5'){recurrence='weekday';legacyDays=[];}
-    else if(legacyKey==='0,6'){recurrence='weekend';legacyDays=[];}
-  }
-  const target=type==='time'?num('rTarget'):type==='count'?num('rCountTarget'):null,unit=type==='time'?'분':type==='count'?(document.getElementById('rCountUnit').value.trim()||'개'):'';
-  const list=loadLifeRoutines();const idx=list.findIndex(x=>x.id===id);const oldName=idx>=0?(list[idx].name||''):'';
-  const previous=idx>=0?list[idx]:null;
-  const r={id,name,icon:document.getElementById('rIcon').value.trim(),type,block,recurrence,days:legacyDays,schedule,target,unit,defaultNote:type==='free'?document.getElementById('rDefaultNote').value.trim():'',isMeal:type==='free'&&document.getElementById('rIsMeal').checked,calendarLabel:type==='free'?document.getElementById('rCalendarLabel').value.trim():'',recordFrom:previous?.recordFrom||(previous?'':lifeLogKey()),maxDuration:null,enabled:document.getElementById('rEnabled').checked,order:(num('rOrder')??(Math.max(0,...loadLifeRoutines().filter(x=>x.block===block).map(x=>Number(x.order)||0))+10))};
-  if(idx>=0)list[idx]=r;else list.push(r);saveLifeRoutines(list);syncCalendarRoutineChipNameOnEdit(id,oldName,name);closeRoutineModal();renderLifeGuide();renderCalendarSearchControls();
-}
+/* saveRoutineFromModal 기본은 js/input-base.js */
 async function deleteRoutineFromModal(){const id=document.getElementById('rId').value;if(!id)return;if(!await appConfirm('이 루틴을 목록에서 삭제할까요? 과거 생활 로그는 그대로 보관해요.'))return;saveLifeRoutines(loadLifeRoutines().filter(x=>x.id!==id));closeRoutineModal();renderLifeGuide();}
 function lifeNavigate(where){
   if(where!=='books'){closeBookModal();closeReadingBookModal();}
@@ -4930,23 +4644,10 @@ function periodCardHTML(k){
   return `<div class="calInfoCard periodCard"><h4 class="rc-section-title">PERIOD</h4><div class="periodBtns"><button type="button" class="periodBtn ${cur==='start'?'on':''}" onclick="setPeriodMark('${k}','start')">시작</button><button type="button" class="periodBtn ${cur==='end'?'on':''}" onclick="setPeriodMark('${k}','end')">종료</button></div><div class="periodNote">${note}</div></div>`;
 }
 (function(){
-  const baseCal=renderLifeCalendar;
-  renderLifeCalendar=function(){
-    baseCal.apply(this,arguments);
-    const {range,edge}=periodMarks(),p=periodPrediction();
-    document.querySelectorAll('#calendarGrid .calDay:not(.blank)').forEach(b=>{
-      const m=(b.getAttribute('onclick')||'').match(/'(\d{4}-\d{2}-\d{2})'/);if(!m)return;
-      const k=m[1];
-      if(range.has(k))b.classList.add('periodMark');
-      if(edge.has(k))b.classList.add('periodEdge');
-      if(p.ready&&k===p.next)b.classList.add('periodPred');
-    });
-  };
-  const baseDetail=renderCalendarDetail;
-  renderCalendarDetail=function(k){
-    baseDetail.apply(this,arguments);
-    const root=document.getElementById('calendarDetail');if(root&&k)root.insertAdjacentHTML('beforeend',periodCardHTML(k));
-  };
+  
+  
+  
+  
 })();
 
 
@@ -4955,12 +4656,8 @@ function periodEnabled(){try{return localStorage.getItem('periodEnabled_v1')==='
 function updatePeriodToggleBtn(){const b=document.getElementById('periodToggleBtn');if(b)b.textContent=periodEnabled()?'사용 중':'사용 안 함';}
 function togglePeriodFeature(){try{localStorage.setItem('periodEnabled_v1',periodEnabled()?'0':'1');}catch(e){}updatePeriodToggleBtn();renderLifeCalendar();try{window.notiResched&&notiResched();}catch(e){}}
 (function(){
-  const _c=renderLifeCalendar;
-  renderLifeCalendar=function(){
-    _c.apply(this,arguments);
-    if(!periodEnabled())document.querySelectorAll('#calendarGrid .periodMark,#calendarGrid .periodPred').forEach(b=>b.classList.remove('periodMark','periodEdge','periodPred'));
-    updatePeriodToggleBtn();
-  };
+  
+  
   const _p=periodCardHTML;
   
   updatePeriodToggleBtn();
@@ -5022,13 +4719,8 @@ function renderTodaySummary(){
   }catch(e){}
 }
 (function(){
-  const g=renderLifeGuide;
-  renderLifeGuide=function(){
-    const r=g.apply(this,arguments);
-    const now=Date.now();
-    if(loadActivityTimer()&&now-_tsLast<3000)return r;
-    _tsLast=now;renderTodaySummary();return r;
-  };
+  
+  lgOn('renderLifeGuide',604753);
   renderTodaySummary();
 })();
 
@@ -5587,7 +5279,7 @@ editRoutineFromManager=function(id){openRoutineModal(id);};
   }
   window.addEventListener('resize',fit);window.addEventListener('scroll',()=>{},{passive:true});
   const o=lifeNavigate;lifeNavigate=function(){const r=o.apply(this,arguments);setTimeout(fit,0);return r;};
-  ['render','renderBooks','renderRecordDashboard','renderLifeGuide'].forEach(n=>{try{const f=window[n];if(typeof f==='function')window[n]=function(){const r=f.apply(this,arguments);setTimeout(fit,0);return r;};}catch(e){}});
+  ['render','renderBooks','renderRecordDashboard','renderLifeGuide'].forEach(n=>{try{lgWrapAny(n,f=>function(){const r=f.apply(this,arguments);setTimeout(fit,0);return r;});}catch(e){}});
   setTimeout(fit,100);setInterval(()=>{if(!document.hidden)fit();},3000);
 })();
 
@@ -5649,7 +5341,9 @@ function bookRegKey(b,idx){
     el.classList.add('show');
   }
   let _uq=0;window.addEventListener('scroll',()=>{if(_uq)return;_uq=requestAnimationFrame(()=>{_uq=0;upd();});},{passive:true});window.addEventListener('resize',upd);
-  const r=renderLifeCalendar;renderLifeCalendar=function(){const x=r.apply(this,arguments);upd();return x;};
+  lgStep('renderLifeCalendar',3,function(x){
+upd();
+});
   const n=lifeNavigate;lifeNavigate=function(){const x=n.apply(this,arguments);setTimeout(upd,40);return x;};
 })();
 
@@ -5760,19 +5454,8 @@ function showTimeBreakdown(id,ev){
 
 /* ===== 단발성 기록: 이미 입력한 기록 삭제 ===== */
 (function(){
-  const o=openRoutineInputSheet;
-  openRoutineInputSheet=function(ctx){
-    const r=o.apply(this,arguments);
-    try{
-      const box=document.querySelector('#routineInputSheet .routineInputActions');
-      box?.querySelector('.routineInputDelete')?.remove();box?.classList.remove('hasDelete');
-      if(box&&ctx&&ctx.mode==='snack'&&ctx.index!==null&&ctx.index!==undefined){
-        const b=document.createElement('button');b.type='button';b.className='routineInputDelete';b.textContent='삭제';
-        b.onclick=deleteSnackRecordFromSheet;box.insertBefore(b,box.firstChild);box.classList.add('hasDelete');
-      }
-    }catch(e){}
-    return r;
-  };
+  
+  lgOn('openRoutineInputSheet',605683);
 })();
 async function deleteSnackRecordFromSheet(){
   const ctx=routineInputContext;if(!ctx||ctx.mode!=='snack'||ctx.index===null||ctx.index===undefined)return;
@@ -6038,10 +5721,6 @@ function tagRecordTones(){
     }else rcSetColor(c,'');
   });
 }
-(function(){
-  const o=renderRecordDashboard;
-  renderRecordDashboard=function(){const r=o.apply(this,arguments);try{tagRecordTones();}catch(e){}return r;};
-})();
 applyThemeColor();
 (function(){const o=lifeNavigate;lifeNavigate=function(){const r=o.apply(this,arguments);try{renderThemeChoices();}catch(e){}return r;};})();
 
@@ -6264,28 +5943,8 @@ function freeLogEntries(log){
     }
     return baseMeta.apply(this,arguments);
   };
-  const baseSave=saveRoutineInputSheet;
-  saveRoutineInputSheet=function(){
-    const ctx=routineInputContext,input=document.getElementById('routineInputValue');
-    if(!ctx||!input||ctx.mode!=='free'||(ctx.freeMode!=='add'&&ctx.entryIndex===undefined))return baseSave.apply(this,arguments);
-    const k=ctx.dateKey||lifeLogKey(),memo=input.value.trim();
-    const all=loadLifeLogs(),logs=Array.isArray(all[k])?all[k]:[];
-    const log=logs.find(x=>x.routineId===ctx.id);
-    if(!log)return baseSave.apply(this,arguments);
-    const ents=freeLogEntries(log);
-    if(ctx.freeMode==='add'){
-      if(!memo){appAlert('기록 내용을 입력해 주세요.');return;}
-      ents.push(memo);
-    }else if(memo)ents[ctx.entryIndex]=memo;
-    else ents.splice(ctx.entryIndex,1);
-    log.memo=ents[0]||'';
-    if(ents.length>1)log.extra=ents.slice(1);else delete log.extra;
-    log.completed=true;log.loggedAt=new Date().toISOString();
-    saveLifeLogs(all);
-    const calendarEdit=!!ctx.calendarEdit;
-    closeRoutineInputSheet();update();renderLifeCalendar();renderRecordDashboard();
-    if(calendarEdit)renderCalendarDetail(k);
-  };
+  
+  lgOn('saveRoutineInputSheet',606123);
   const baseBuild=buildCalendarDayRecord;
   buildCalendarDayRecord=function(dateKey){
     const d=baseBuild.apply(this,arguments);
@@ -6462,19 +6121,10 @@ function decorateCalendarFreeItems(k){
   });
 }
 (function(){
-  const baseDetail=renderCalendarDetail;
-  renderCalendarDetail=function(k){
-    const r=baseDetail.apply(this,arguments);
-    try{decorateCalendarFreeItems(k);}catch(e){}
-    try{highlightCalendarHits();}catch(e){}
-    return r;
-  };
-  const baseCal=renderLifeCalendar;
-  renderLifeCalendar=function(){
-    const r=baseCal.apply(this,arguments);
-    try{renderCalendarSearchResults();}catch(e){}
-    return r;
-  };
+  
+  
+  
+  
 })();
 
 /* ===== 독서: 날짜별 책 연결 수정 (책 변경 / 시간 수정 / 삭제 / 추가) ===== */
@@ -6567,30 +6217,17 @@ async function pickReadingBook(bookId){
   };
   const baseTime=openTimeRoutineActions;
   
-  const baseDetail=renderCalendarDetail;
-  renderCalendarDetail=function(k){
-    const r=baseDetail.apply(this,arguments);
-    try{
-      const card=[...document.querySelectorAll('#calendarDetail .rc-card')].find(c=>c.querySelector('.rc-section-title')?.textContent.trim()==='MY READING');
-      const rl=Array.isArray(loadReadingLogs()[k])?loadReadingLogs()[k]:[];
-      if(card&&rl.length){
-        const first=card.querySelector('.rc-item,.rc-empty');
-        const html=rl.map(x=>`<div class="rc-item"><span class="rc-dot rc-ok rc-free-dot"></span><span class="rc-routine-name">${escapeLife(readingTitleOf(x.bookId))}</span><span><b class="rc-value">${escapeLife(calendarDayDuration(Number(x.minutes)||0))}</b></span></div>`).join('');
-        if(first){first.insertAdjacentHTML('beforebegin',html);card.querySelectorAll('.rc-item,.rc-empty').forEach((e,i)=>{if(i>=rl.length)e.remove();});}
-      }
-      if(card)card.querySelectorAll('.rc-item,.rc-empty').forEach(el=>{el.classList.add('calEditable');el.setAttribute('role','button');el.tabIndex=0;el.onclick=()=>openReadingEntries(k);});
-    }catch(e){}
-    return r;
-  };
+  
+  
 })();
 
 /* 독서 시간을 직접 입력했을 때도 책 연결 */
 (function(){
-  const baseSave=saveRoutineInputSheet;
+  
   const isRead=id=>{const r=loadLifeRoutines().find(x=>x.id===id);return !!r&&(r.id==='free_read'||String(r.name||'').trim()==='독서');};
   const dur=(k,id)=>{const l=(loadLifeLogs()[k]||[]).find(x=>x.routineId===id);return Number(l?.duration)||0;};
   const linked=k=>(Array.isArray(loadReadingLogs()[k])?loadReadingLogs()[k]:[]).reduce((a,x)=>a+(Number(x.minutes)||0),0);
-  saveRoutineInputSheet=function(){
+  lgWrap('saveRoutineInputSheet',606426,function(baseSave){return function(){
     const ctx=routineInputContext;
     if(!ctx||ctx.mode!=='time'||!isRead(ctx.id))return baseSave.apply(this,arguments);
     const k=ctx.dateKey||lifeLogKey(),before=dur(k,ctx.id),linkedBefore=linked(k),timeMode=ctx.timeMode;
@@ -6599,7 +6236,7 @@ async function pickReadingBook(bookId){
     const amt=timeMode==='add'?after-before:after-linkedBefore;
     if(after>0&&after!==before&&amt>0)setTimeout(()=>chooseBookForReadingTimer(k,amt),120);
     return r;
-  };
+  };});
 })();
 
 /* ===== BOOKS: 읽은 곳·소장·형태 직접 입력 ===== */
@@ -7078,29 +6715,8 @@ renderOneOffQuick=function(){
     (bucket||[]).forEach(x=>{if(x&&x.static&&x.static.length)c['숨참기']=(c['숨참기']||0)+1;});
     return c;
   };
-  const baseDetail=renderCalendarDetail;
-  renderCalendarDetail=function(k){
-    const r=baseDetail.apply(this,arguments);
-    try{
-      const ss=stSessions(k);
-      if(ss.length){
-        const card=[...document.querySelectorAll('#calendarDetail .rc-card')].find(c=>c.querySelector('.rc-section-title')?.textContent.trim()==='FREE TIME');
-        if(card&&!card.querySelector('.stCalRow')){
-          card.querySelector('.rc-empty')?.remove();
-          const kinds=[stKindsText(ss),stDiveText(ss)].filter(Boolean).join(' · '); /* 내 훈련은 붙인 이름으로, 다이빙 기록도 함께 */
-          const sec=Math.max(0,...ss.filter(x=>x.type==='hold').map(x=>Number(x.holdSec)||0));
-          const f=sec>0?`${String(Math.floor(sec/60)).padStart(2,'0')}분 ${String(sec%60).padStart(2,'0')}초`:'';
-          card.querySelectorAll('.rc-empty').forEach(e=>e.remove());
-          card.insertAdjacentHTML('beforeend',`<div class="rc-item rc-free-item stCalRow calEditable" role="button" tabindex="0"><span class="rc-dot rc-ok rc-free-dot"></span><span class="rc-routine-name">숨참기</span><span class="rc-meta">${[kinds,f].filter(Boolean).join(' | ')}</span></div>`);
-          card.querySelector('.stCalRow').onclick=()=>{
-            if(ss.length===1)return openStaticSession(k,0);
-            showRoutineActionSheet('숨참기 · 훈련 기록',ss.map((x,i)=>({label:stSessionLine(x),run:()=>openStaticSession(k,i)})));
-          };
-        }
-      }
-    }catch(e){}
-    return r;
-  };
+  
+  
   const baseTitles=openLeisureTitles;
   openLeisureTitles=function(name){
     if(name!=='숨참기')return baseTitles.apply(this,arguments);
@@ -7109,11 +6725,6 @@ renderOneOffQuick=function(){
     document.getElementById('leisureTitlesHead').textContent=`숨참기 · ${label}`;
     document.getElementById('leisureTitlesBody').innerHTML=rows||'<div class="rr-empty">이 기간에 훈련 기록이 없어요.</div>';
     document.getElementById('leisureTitlesModal').classList.remove('hide');
-  };
-  const baseDash=renderRecordDashboard;
-  renderRecordDashboard=function(){
-    const r=baseDash.apply(this,arguments);
-    return r;
   };
   const baseNav=lifeNavigate;
   lifeNavigate=function(w){
@@ -7216,43 +6827,12 @@ function rrTimeCardHTML(){
   const note=rec.length?`합계 ${rrFmtMin(total)} · ${rec.length}일 · 하루 평균 ${rrFmtMin(avg)}${goal?` · 목표 ${rrFmtMin(goal)}`:''}`:'';
   return `<div class="rr-card rr-time-card"><h2>TIME <span class="rr-card-note">${escapeLife(r.name)}</span></h2>${chips}${note?`<div class="rr-timeStat">${note}</div>`:''}<div class="rr-timeBlock">${body}</div></div>`;
 }
-(function(){
-  const base=renderRecordDashboard;
-  renderRecordDashboard=function(){
-    const r=base.apply(this,arguments);
-    try{
-      const out=document.getElementById('rrOut');
-      if(out){
-        const h=rrTimeCardHTML();
-        if(h){const free=out.querySelector('.rr-free-card');
-          if(free)free.insertAdjacentHTML('beforebegin',h);else out.insertAdjacentHTML('beforeend',h);}
-      }
-    }catch(e){}
-    return r;
-  };
-})();
 
 /* 루틴 설정: 그래프 표시 */
 (function(){
   const open=openRoutineModal,save=saveRoutineFromModal;
-  openRoutineModal=function(id,block){
-    const r=open.apply(this,arguments);
-    const cb=document.getElementById('rShowGraph');
-    if(cb){const rt=id?loadLifeRoutines().find(x=>x.id===id):null;cb.checked=rt?.showGraph===true;}
-    return r;
-  };
-  saveRoutineFromModal=function(){
-    const before=new Set(loadLifeRoutines().map(x=>x.id));
-    const editId=document.getElementById('rId')?.value||'';
-    const want=document.getElementById('rShowGraph')?.checked===true;
-    const r=save.apply(this,arguments);
-    try{
-      const list=loadLifeRoutines();
-      const t=editId?list.find(x=>x.id===editId):list.find(x=>!before.has(x.id));
-      if(t&&t.type==='time'){t.showGraph=want;saveLifeRoutines(list);}
-    }catch(e){}
-    return r;
-  };
+  lgOn('openRoutineModal',607125);
+  lgOn('saveRoutineFromModal',607114);
 })();
 
 /* --- SETTING 구조 정리 --- */
@@ -7290,16 +6870,8 @@ renderInactiveRoutineManager=function(){
 };
 function addRoutineFromManager(){closeInactiveRoutineManager();openRoutineModal(null,routineManagerKind==='free'?'free':'morning');}
 (function(){
-  const open=openRoutineModal;
-  openRoutineModal=function(id,block){
-    const r=open.apply(this,arguments);
-    try{
-      const rt=id?loadLifeRoutines().find(x=>x.id===id):null;
-      const free=rt?rt.block==='free':block==='free';
-      document.getElementById('routineModalTitle').textContent=(free?'FREE TIME 항목 ':'일상 루틴 ')+(rt?'수정':'추가');
-    }catch(e){}
-    return r;
-  };
+  
+  lgOn('openRoutineModal',607181);
 })();
 
 /* ===== 앱 아이콘 팩 + 아이콘 원 ===== */
@@ -7496,7 +7068,6 @@ const DC_CYCLE=['red','orange','yellow','green','aqua','blue','purple','pink','s
   applyDcColors();
   const o=applyThemeColor;applyThemeColor=function(){const r=o.apply(this,arguments);applyDcColors();return r;};
 })();
-(function(){const o=renderRecordDashboard;renderRecordDashboard=function(){const r=o.apply(this,arguments);try{tagRecordTones();}catch(e){}return r;};})();
 (function(){const o=applyThemeColor;applyThemeColor=function(){const r=o.apply(this,arguments);try{tagRecordTones();}catch(e){}return r;};})();
 
 /* ===== 숨참기: 메뉴 + 직접 기록 추가 (다른 앱 훈련 · 타이머 없이 숨참기 기록) ===== */
@@ -7796,21 +7367,8 @@ renderOneOffTodayLogs=function(){
     const ids=new Set(loadOneOffDefinitions().filter(d=>d.type==='numeric').map(d=>d.id));
     return calendarDayDailyCareItems(k).numeric.filter(x=>!ids.has(x.id)).map(x=>`${x.name} ${formatDailyCareNumber(x.value)}${x.unit||''}`);
   };
-  const rc=renderCalendarDetail;
-  renderCalendarDetail=function(k){
-    rc.apply(this,arguments);
-    const root=document.getElementById('calendarDetail');if(!root)return;
-    const fc=[...root.querySelectorAll('.rc-card')].find(c=>c.querySelector('.rc-section-title')?.textContent.trim()==='FREE TIME');
-    if(fc&&!fc.querySelector('.rc-item,.rc-empty'))fc.insertAdjacentHTML('beforeend','<div class="rc-empty">이 날은 취미생활 기록이 아직 없어요.</div>');
-    root.querySelectorAll('.calInfoCard').forEach(c=>{if(c.querySelector('h4')?.textContent.trim()==='QUICK LOG')c.remove();});
-    const items=quickLogItems(k,true);
-    const noteCard=[...root.querySelectorAll('.calInfoCard')].find(c=>c.querySelector('h4')?.textContent.trim()==='NOTE');
-    if(items.length){
-      const card=document.createElement('div');card.className='calInfoCard';
-      card.innerHTML=`<h4 class="rc-section-title">QUICK LOG</h4><div class="qlWrap">${qlChipsHTML(items)}</div>`;
-      if(noteCard)noteCard.parentNode.insertBefore(card,noteCard);else root.appendChild(card);
-    }
-  };
+  
+  
 })();
 renderOneOffQuick();
 
@@ -7836,20 +7394,8 @@ async function photoFromFile(file){
   return c.toDataURL('image/jpeg',.68);
 }
 (function(){
-  const rc=renderCalendarDetail;
-  renderCalendarDetail=function(k){
-    rc.apply(this,arguments);
-    const root=document.getElementById('calendarDetail');if(!root)return;
-    const noteCard=[...root.querySelectorAll('.calInfoCard')].find(c=>c.querySelector('h4')?.textContent.trim()==='NOTE');if(!noteCard)return;
-    const h4=noteCard.querySelector('h4');h4.classList.add('noteH4');
-    if(((loadDailyPhotos()[k]||[]).length)<3)h4.insertAdjacentHTML('beforeend',`<button type="button" class="photoMini" onclick="photoAdd('${k}')">＋ 사진</button>`);
-    const html=photoRowHTML(k);if(!html)return;
-    const nb=noteCard.querySelector('.calDailyNoteBtn');
-    if((loadDailyPhotos()[k]||[]).length===1&&nb){
-      const wrap=document.createElement('div');wrap.className='calNoteWithPhoto';
-      nb.replaceWith(wrap);wrap.appendChild(nb);wrap.insertAdjacentHTML('beforeend',html);
-    }else{const ph=document.createElement('div');ph.className='photoRow calPhotoRow';ph.innerHTML=html;noteCard.appendChild(ph);}
-  };
+  
+  
 })();
 
 /* ===== 사진 크게 보기 ===== */
@@ -7888,8 +7434,8 @@ function qlWatch(el){qlJustify(el);if(qlRO)qlRO.observe(el);}
 (function(){
   const r=renderOneOffTodayLogs;
   renderOneOffTodayLogs=function(){const x=r.apply(this,arguments);const el=document.getElementById('oneOffTodayLogs');if(el)qlWatch(el);return x;};
-  const c=renderCalendarDetail;
-  renderCalendarDetail=function(){const x=c.apply(this,arguments);document.querySelectorAll('#calendarDetail .qlWrap').forEach(qlWatch);return x;};
+  
+  
   window.addEventListener('resize',()=>document.querySelectorAll('.oneOffTodayLogs,.qlWrap').forEach(qlJustify));
 })();
 
@@ -8020,8 +7566,7 @@ function closeSecVis(){document.getElementById('secVisModal')?.classList.add('hi
 
 function secVisToggle(id){const v=secVisLoad();v[id]=!secVisOn(id);try{localStorage.setItem(SECVIS_KEY,JSON.stringify(v));}catch(e){}secVisApply();renderSecVis();try{renderProjects();}catch(e){}}
 (function(){
-  const g=renderLifeGuide;renderLifeGuide=function(){const r=g.apply(this,arguments);
-    document.querySelectorAll('#lifeGuide>.lifeBlock').forEach(b=>{const t=b.querySelector('.lifeBlockTitle')?.textContent.trim();b.dataset.sec=t==='FREE TIME'?'freetime':'routine';});return r;};
+  lgOn('renderLifeGuide',607604);
   try{renderLifeGuide();}catch(e){}
   // 캘린더: 기록이 없어도 DAILY CARE·ROUTINE·NOTE는 항상, MY READING·FREE TIME은 기록 있을 때만
   const o=renderCalendarDayOverview;
@@ -8030,18 +7575,8 @@ function secVisToggle(id){const v=secVisLoad();v[id]=!secVisOn(id);try{localStor
     if(h.indexOf('이 날은 기록이 아직 없어요.')<0)return h;
     return `<div id="calendarDayOverview" class="rc-day-overview"><div class="rc-card"><h4 class="rc-section-title">DAILY CARE</h4><div class="rc-empty">이 날 DAILY CARE 기록이 없어요.</div></div><div class="rc-card"><h4 class="rc-section-title">ROUTINE</h4><div class="rc-empty">이 날 예정된 루틴이 아직 없어요.</div></div></div>`;
   };
-  const c=renderCalendarDetail;
-  renderCalendarDetail=function(k){
-    const r=c.apply(this,arguments);
-    const root=document.getElementById('calendarDetail');if(!root)return r;
-    const map={'DAILY CARE':'dailycare','ROUTINE':'routine','FREE TIME':'freetime','QUICK LOG':'quicklog'};
-    root.querySelectorAll('.rc-card,.calInfoCard').forEach(card=>{
-      const t=card.querySelector('.rc-section-title')?.textContent.trim();
-      if(map[t])card.dataset.sec=map[t];
-      if((t==='MY READING'||t==='FREE TIME')&&!card.querySelector('.rc-item'))card.remove();
-    });
-    return r;
-  };
+  
+  
   secVisApply();
 })();
 
@@ -8150,23 +7685,10 @@ function pjDayRows(k){
   return rows;
 }
 (function(){
-  const cal=renderLifeCalendar;
-  renderLifeCalendar=function(){
-    const r=cal.apply(this,arguments);
-    try{pjPaintMarks();}catch(e){}
-    return r;
-  };
-  const det=renderCalendarDetail;
-  renderCalendarDetail=function(k){
-    const r=det.apply(this,arguments);
-    const root=document.getElementById('calendarDetail');if(!root||!k)return r;
-    const future=k>getLocalDateKey(new Date());
-    const items=pjDayRows(k);
-    const card=items.length?`<div class="pjDay" data-sec="project"><div class="pjDayCap">PROJECTS</div>${items.map(x=>`<div class="pjDayRow"><i class="pjSym ${x.sym}" style="--c:${pjColors()[x.ci]}"></i><span class="pjDayName">${escapeLife(x.name)}</span><span class="pjDayMeta">${x.due?'마감 · ':''}${x.meta}</span></div>`).join('')}</div>`:'';
-    if(future)root.innerHTML=items.length?card:'<div class="calFuture"><div class="calFutureMain">아직 오지 않은 하루예요</div><div class="calFutureSub">그날이 오면 천천히 채워 가요</div></div>';
-    else if(card)root.insertAdjacentHTML('afterbegin',card);
-    return r;
-  };
+  
+  
+  
+  
   const u=update;update=function(){const r=u.apply(this,arguments);try{if(typeof pjPaintMarks==='function')renderLifeCalendar();}catch(e){}return r;};
 })();
 
@@ -8175,27 +7697,8 @@ const lbManual={};
 
 
 (function(){
-  const g=renderLifeGuide;
-  renderLifeGuide=function(){
-    const r=g.apply(this,arguments);
-    try{
-      const defs=lifeBlockDefs(),isToday=lifeLogKey()===getLocalDateKey(new Date()),cur=isToday?lbCurrentId(defs):'';
-      document.querySelectorAll('#lifeGuide>.lifeBlock[data-sec="routine"]').forEach(sec=>{
-        const title=sec.querySelector('.lifeBlockTitle')?.textContent.trim(),def=defs.find(d=>d.name===title);if(!def)return;
-        sec.dataset.lbid=def.id;
-        const rows=sec.querySelectorAll('.lifeRoutine'),done=sec.querySelectorAll('.lifeRoutine .lifeCheck.done').length,total=rows.length;
-        const all=total>0&&done===total;
-        const man=lbManual[lifeLogKey()+'|'+def.id];
-        /* 지금 시간대는 맨 위 상자가 보여 주므로 아래 목록은 모두 접어 둠 (직접 펼친 건 유지) */
-        const open=man!==undefined?man:false;
-        sec.classList.toggle('lbFold',!open);sec.classList.toggle('lbAllDone',all);sec.classList.toggle('lbNow',isToday&&def.id===cur);
-        const head=sec.querySelector('.lifeBlockHead');
-        if(head&&!head.querySelector('.lbInfo')){head.insertAdjacentHTML('beforeend',`<span class="lbInfo">${total?(all?'✓ ':'')+done+'/'+total:'없음'}<span class="lbC" aria-hidden="true">›</span></span>`);}
-        head.onclick=()=>lbToggle(def.id);
-      });
-    }catch(e){}
-    return r;
-  };
+  
+  lgOn('renderLifeGuide',607737);
 })();
 /* ===== 프로젝트: 할 일을 모두 마치면 자동 완료 ===== */
 function pjAutoState(){
@@ -8328,7 +7831,7 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 
 /* ===== 퀵로그 칩: 숫자 항목 저장 직후에도 바로 갱신 ===== */
 (function(){const rc=renderCustomDailyCare;renderCustomDailyCare=function(){const r=rc.apply(this,arguments);try{renderOneOffTodayLogs();}catch(e){}return r;};})();
-(function(){const sv=saveRoutineInputSheet;saveRoutineInputSheet=function(){const r=sv.apply(this,arguments);const f=()=>{try{renderOneOffTodayLogs();}catch(e){}};f();Promise.resolve(r).then(f,f);return r;};})();
+(function(){lgOn('saveRoutineInputSheet',608050);})();
 
 /* ===== 피드백 반영 (2026-11-12) ===== */
 /* 5) 데일리케어 초기화: 실수로 눌러도 한 번 더 묻기 */
@@ -8355,34 +7858,8 @@ function dcSlideSync(){
 })();
 /* 8) 루틴: '체크 목록'으로 보이게 */
 (function(){
-  const g=renderLifeGuide;
-  renderLifeGuide=function(){
-    const r=g.apply(this,arguments);
-    try{
-      const root=document.getElementById('lifeGuide');if(!root)return r;
-      window.__lbRt=null;const secs=[...root.querySelectorAll(':scope>.lifeBlock[data-sec="routine"]')];
-      if(secs.length){
-        const all=root.querySelectorAll('.lifeBlock[data-sec="routine"] .lifeRoutine'),done=root.querySelectorAll('.lifeBlock[data-sec="routine"] .lifeRoutine .lifeCheck.done');
-        root.querySelector(':scope>.rtHead')?.remove();
-        secs[0].insertAdjacentHTML('beforebegin',`<div class="rtHead"><b>ROUTINE</b><span>시간대별 체크리스트</span><em>${done.length}/${all.length}</em></div>`);
-      }
-      const LB_SUB={dawn:'새벽',breakfast:'기상 후',morning:'오전',lunch:'점심',afternoon:'오후',evening:'저녁',night:'잠들기 전'};
-      secs.forEach(sec=>{
-        const t=sec.querySelector('.lifeBlockTitle'),bid=sec.dataset.lbid;
-        if(t&&LB_SUB[bid]&&!t.querySelector('.lbSub'))t.insertAdjacentHTML('beforeend',`<span class="lbSub">${LB_SUB[bid]}</span>`);
-      });
-      secs.forEach(sec=>{
-        sec.querySelector('.lbPeek')?.remove();window.__lbRtStamp||0;
-        const rows=[...sec.querySelectorAll('.lifeRoutine[data-routine-id]')];if(!rows.length)return;
-        const show=rows,more=0; /* 모든 항목을 한 줄로, 옆으로 밀어서 보기 */
-        const html=show.map(row=>{const id=row.dataset.routineId,dn=!!row.querySelector('.lifeCheck.done');
-          const rt=(window.__lbRt||(window.__lbRt=loadLifeRoutines())).find(x=>x.id===id)||{};const ico=escapeLife(rt.icon||'');const nm=String(rt.name||'').trim();
-          return `<button type="button" class="${dn?'done':''}" onclick="event.stopPropagation();handleRoutineRowTap(null,'${id}')"><i>${dn?'✓':''}</i><span class="lbPkIco">${ico}</span>${escapeLife(nm)}</button>`;}).join('')+(more>0?`<span class="lbMore">외 ${more}개</span>`:'');
-        sec.querySelector('.lifeBlockHead')?.insertAdjacentHTML('afterend',`<div class="lbPeek">${html}</div>`);
-      });
-    }catch(e){}
-    return r;
-  };
+  
+  lgOn('renderLifeGuide',607917);
   try{renderLifeGuide();}catch(e){}
 })();
 (function(){const f=renderTodaySummary;renderTodaySummary=function(){const r=f.apply(this,arguments);try{const el=document.getElementById('todaySummary');if(el){[...el.querySelectorAll('span')].forEach(x=>{if(/^루틴\s/.test(x.textContent.trim()))x.remove();});el.classList.toggle('hide',!el.querySelector('span'));}}catch(e){}return r;};try{renderTodaySummary();}catch(e){}})();
@@ -8405,23 +7882,12 @@ renderSecVis=function(){
 (function(){
   const head=document.querySelector('#viewCalendar .calHead');
   if(head&&!head.querySelector('.calTodayChip'))head.insertAdjacentHTML('afterbegin','<button type="button" class="calTodayChip hide" onclick="calendarGoToday()">오늘</button>');
-  const r=renderLifeCalendar;renderLifeCalendar=function(){const x=r.apply(this,arguments);
-    try{const t=getLocalDateKey(new Date()),c=calendarCursor,now=parseDateKeyLocal(t);
-      const off=calendarSelectedKey!==t||c.getFullYear()!==now.getFullYear()||c.getMonth()!==now.getMonth();
-      document.querySelector('#viewCalendar .calTodayChip')?.classList.toggle('hide',!off);}catch(e){}
-    return x;};
-  const d=renderCalendarDetail;renderCalendarDetail=function(k){const x=d.apply(this,arguments);
-    try{const root=document.getElementById('calendarDetail');if(root){const dt=parseDateKeyLocal(k),w=['일','월','화','수','목','금','토'][dt.getDay()],t=getLocalDateKey(new Date());
-      const tag=k===t?'<span class="calSelTag">오늘</span>':'';const go=k<=t?`<button type="button" onclick="openTodayForDate('${k}')">기록하기 ›</button>`:'';
-      root.insertAdjacentHTML('afterbegin',`<div class="calSelHead"><div><b>${dt.getMonth()+1}월 ${dt.getDate()}일 ${w}요일</b>${tag}</div>${go}</div>`);}}catch(e){}
-    return x;};
+  
+  
   try{renderLifeCalendar();}catch(e){}
 })();
 /* 캘린더 NOTE 카드에 '모아보기' 작은 버튼 */
-(function(){const d=renderCalendarDetail;renderCalendarDetail=function(k){const x=d.apply(this,arguments);
-  try{const c=[...document.querySelectorAll('#calendarDetail .calInfoCard')].find(x=>/^NOTE/.test(x.querySelector('h4')?.textContent.trim()||''));const h=c?.querySelector('h4');
-    if(h&&!h.querySelector('.noteAllMini')){h.classList.add('noteH4');const ph=h.querySelector('.photoMini');const btn='<button type="button" class="noteAllMini" onclick="openNoteDiary()">모아보기</button>';if(ph)ph.insertAdjacentHTML('beforebegin',btn);else h.insertAdjacentHTML('beforeend',btn);}}catch(e){}
-  return x;};try{renderCalendarDetail(calendarSelectedKey);}catch(e){}})();
+(function(){try{renderCalendarDetail(calendarSelectedKey);}catch(e){}})();
 /* 화면 모드: 시스템 / 라이트 / 다크 — 다크 전용 스타일을 켜고 끄는 방식 (기록과 무관) */
 const THEME_MODE_KEY='themeMode_v1';
 function themeMode(){try{const v=localStorage.getItem(THEME_MODE_KEY);return ['light','dark'].includes(v)?v:'system';}catch(e){return 'system';}}
@@ -8451,20 +7917,7 @@ function calRtColor(i){
   const c=cyc[(st+i)%cyc.length];try{return THEME_PALETTES[c][dark?'dark':'light'].base.gs;}catch(e){return '#3f9c7c';}
 }
 (function(){
-  const r=renderLifeCalendar;renderLifeCalendar=function(){const x=r.apply(this,arguments);
-    try{
-      const grid=document.getElementById('calendarGrid');if(!grid)return x;
-      const ids=(typeof calRtIds!=='undefined'?calRtIds:[]).slice();
-      grid.classList.toggle('rtColor',ids.length>0);
-      grid.querySelectorAll('.calRtDots').forEach(e=>e.remove());
-      document.querySelectorAll('#calendarRoutineChips .calendarRoutineChip').forEach(b=>{const m=/setCalendarRoutineFilter\('([^']+)'\)/.exec(b.getAttribute('onclick')||'');const i=m?ids.indexOf(m[1]):-1;if(i>=0)b.style.setProperty('--chip-c',calRtColor(i));else b.style.removeProperty('--chip-c');});
-      if(!ids.length)return x;
-      const groups=ids.map(id=>getCalendarRoutineGroup(id));
-      grid.querySelectorAll('.calDay:not(.blank)').forEach(b=>{const m=/selectCalendarDate\('([^']+)'\)/.exec(b.getAttribute('onclick')||'');if(!m)return;
-        const dots=groups.map((g,i)=>{try{return g&&calendarRoutineGroupWasDoneOnDate(g,m[1])?`<i style="background:${calRtColor(i)}"></i>`:'';}catch(e){return '';}}).join('');
-        if(dots)b.insertAdjacentHTML('beforeend',`<span class="calRtDots">${dots}</span>`);});
-    }catch(e){}
-    return x;};
+  
   const rc=renderCalendarSearchControls;renderCalendarSearchControls=function(){const x=rc.apply(this,arguments);try{renderLifeCalendar.__sync&&0;}catch(e){}return x;};
 })();
 /* 4) SETTING: 하루가 바뀌는 시간 */
@@ -8495,7 +7948,7 @@ function addSecSubs(){
     if(SEC_SUB[key]&&!t.querySelector('.secSub'))t.insertAdjacentHTML('beforeend',`<span class="secSub">${SEC_SUB[key]}</span>`);
   });
 }
-(function(){const g=renderLifeGuide;renderLifeGuide=function(){const r=g.apply(this,arguments);try{addSecSubs();}catch(e){}return r;};try{addSecSubs();}catch(e){}})();
+(function(){lgOn('renderLifeGuide',608032);try{addSecSubs();}catch(e){}})();
 /* 9) 하단 메뉴: TODAY를 가운데로 */
 (function(){
   const nav=document.querySelector('.bottomNav');if(!nav)return;
@@ -8610,7 +8063,7 @@ function renderTodayHero(){
   el.innerHTML=`<div class="thTop"><span class="thIco">${appIconSvg(hi[0])}</span><div><div class="thHi">${hi[1]}</div><div class="thSum">${sum}</div></div></div>
     ${rows.length?`<div class="thNow"><div class="thNowHead"><b>지금은 ${escapeLife(LB_SUB[bid]||b.name)}</b><span>${LB_SUB[bid]?escapeLife(b.name):''}</span><em>${done}/${rows.length}</em></div>${nextHtml}${pills?`<div class="lbPeek thRest">${pills}</div>`:''}</div>`:''}`;
 }
-(function(){const g=renderLifeGuide;renderLifeGuide=function(){const r=g.apply(this,arguments);try{renderTodayHero();}catch(e){}return r;};try{renderTodayHero();}catch(e){}})();
+(function(){lgOn('renderLifeGuide',608147);try{renderTodayHero();}catch(e){}})();
 /* ===== 상자 제목 오른쪽 + 버튼 (2026-11-13) ===== */
 const SEC_ADD={'DAILY CARE':['매일 챙길 항목 추가',()=>openDailyCareItemEditor('')],'FREE TIME':['여유 활동 추가',()=>openRoutineModal(null,'free')],'PROJECTS':['프로젝트 추가',()=>openProject(null)],'QUICK LOG':['한 줄 기록 항목 추가',()=>openOneOffRecordEditor('')]};
 function secAddRun(k){try{SEC_ADD[k][1]();}catch(e){console.warn(e);}}
@@ -8626,7 +8079,7 @@ function addSecAdds(){
   const foot=document.querySelector('#projectBlock .projectFoot');
   if(foot){foot.querySelectorAll('.lifeMiniBtn').forEach(b=>{if(/프로젝트/.test(b.textContent))b.style.display='none';});foot.classList.toggle('empty',![...foot.children].some(c=>c.style.display!=='none'&&!c.classList.contains('hide')));}
 }
-(function(){const g=renderLifeGuide;renderLifeGuide=function(){const r=g.apply(this,arguments);try{addSecAdds();}catch(e){}return r;};try{addSecAdds();}catch(e){}})();
+(function(){lgOn('renderLifeGuide',608163);try{addSecAdds();}catch(e){}})();
 /* 단백질 버튼: 예전 기본값(−5 −10 +10 +20)을 그대로 쓰는 경우에만 −5 +5로 한 번 바꿈. 직접 바꾼 값은 건드리지 않음 */
 (function(){try{
   const FLAG='proteinQuick55_v1';if(localStorage.getItem(FLAG))return;
