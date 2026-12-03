@@ -47,6 +47,18 @@ public class TimerActionReceiver extends BroadcastReceiver {
             NotificationManagerCompat nm = NotificationManagerCompat.from(ctx);
             nm.cancel(id);
 
+            /* 위젯도 바로 '재는 중' 끄기 + 열려 있는 앱에 바로 알림 (2026-12-03 1203-14) */
+            if (("stop".equals(action) || "cancel".equals(action)) && !slot.startsWith("care:")) {
+                try {
+                    SharedPreferences wp = ctx.getSharedPreferences(RoutineWidgetProvider.PREFS, Context.MODE_PRIVATE);
+                    JSONObject d = RoutineWidgetProvider.data(ctx);
+                    JSONObject tm = d.optJSONObject("timer");
+                    if (tm != null) { d.put("timer", JSONObject.NULL); wp.edit().putString(RoutineWidgetProvider.KEY_DATA, d.toString()).apply(); }
+                    WidgetKit.refreshAll(ctx);
+                } catch (Exception ignored) {}
+            }
+            MainActivity.pokeJs("window.lgPendingRun&&lgPendingRun()");
+
             if ("stop".equals(action)) {
                 long start = p.getLong("start_" + slot, 0);
                 String name = p.getString("name_" + slot, "");

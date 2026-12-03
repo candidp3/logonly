@@ -61,9 +61,20 @@ public class MainActivity extends BridgeActivity {
 
     private BarsDrawable bars;
 
+    /** 알림바 · 위젯에서 타이머를 끄면 열려 있는 앱에도 바로 알림 (2026-12-03 1203-14) */
+    static java.lang.ref.WeakReference<MainActivity> LIVE = new java.lang.ref.WeakReference<>(null);
+    static void pokeJs(final String js) {
+        try {
+            final MainActivity a = LIVE.get();
+            if (a == null || a.getBridge() == null || a.getBridge().getWebView() == null) return;
+            a.runOnUiThread(() -> { try { a.getBridge().getWebView().evaluateJavascript(js, null); } catch (Exception ignored) {} });
+        } catch (Exception ignored) {}
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        LIVE = new java.lang.ref.WeakReference<>(this);
         watchKeyboard();
         // 폰의 글자 크기 설정과 상관없이 앱 안 글자 크기는 앱 설정(작게·기본·크게)만 따르게 고정
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -237,6 +248,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        try { if (LIVE.get() == this) LIVE = new java.lang.ref.WeakReference<>(null); } catch (Exception ignored) {}
         try { if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } } catch (Exception ignored) {}
         super.onDestroy();
     }

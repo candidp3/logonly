@@ -382,5 +382,6 @@ public class RoutineWidgetProvider extends AppWidgetProvider {
             p.edit().putString(TimerActionReceiver.KEY_PENDING, arr.toString()).apply();
         } catch (Exception ignored) {}
         WidgetKit.refreshAll(ctx);
+        MainActivity.pokeJs("window.lgPendingRun&&lgPendingRun()"); /* 열려 있는 앱도 바로 맞춤 (1203-14) */
     }
 }
