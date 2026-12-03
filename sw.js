@@ -1,4 +1,4 @@
-const CACHE='rc-store-v184';
+const CACHE='rc-store-v185';
 const ASSETS=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./pretendard-sub.woff2','./css/base.css','./css/app.css','./css/input.css','./js/core.js','./js/calendar.js','./js/record.js','./js/input-base.js','./js/routine.js','./js/a.js','./js/b.js','./js/input.js','./js/widget.js','./js/freetime.js','./css/freetime.css','./js/dailycare.js','./js/common.js','./js/quicklog.js'];
 
 self.addEventListener('install',e=>{
