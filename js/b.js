@@ -471,7 +471,7 @@ const SW_DEFS={
       swPickStep({title:'어떻게 기록할까요?',key:'type',items:()=>[
         {id:'cumulative',ic:'drop',name:'더해 가며 기록',desc:'버튼을 눌러 조금씩 더해요',ex:'커피 2잔, 물 1,200ml'},
         {id:'numeric',ic:'scale',name:'숫자 하나 기록',desc:'그날의 값을 한 번 적어요',ex:'체중 52.3kg, 걸음 8,000걸음'},
-        {id:'duration',ic:'bed',name:'시작~끝 시간',desc:'시작과 끝을 눌러 시간을 재요',ex:'낮잠 40분'}],
+        {id:'duration',ic:'bed',name:'구간 기록',desc:'시작과 끝을 눌러 시간을 재요',ex:'낮잠 40분'}],
         check:d=>{if(!d.type)d.type='cumulative';return true;}}),
       {render:d=>{const t=d.type||'cumulative';
         const body=t==='duration'
@@ -614,7 +614,7 @@ function cuCareList(){
   const out=OB_CARE.map(c=>{const d=byId.get(c.id);const exists=c.id==='condition'?!!d:true;
     const on=exists&&!deleted.has(c.id)&&(!d||d.enabled!==false);return {id:c.id,ic:c.ic,name:c.name,desc:c.desc,on,builtin:true};});
   saved.filter(d=>!d.oneOff&&!OB_CARE.some(c=>c.id===d.id)&&!deleted.has(d.id)).forEach(d=>{
-    const m=String(d.icon||'').match(/⟪(.+?)⟫/);out.push({id:d.id,ic:m?m[1]:'sparkle',name:d.name,desc:{cumulative:'더해 가며 기록',numeric:'숫자 하나 기록',duration:'시작~끝 시간'}[d.type]||'직접 추가한 항목',on:d.enabled!==false});});
+    const m=String(d.icon||'').match(/⟪(.+?)⟫/);out.push({id:d.id,ic:m?m[1]:'sparkle',name:d.name,desc:{cumulative:'더해 가며 기록',numeric:'숫자 하나 기록',duration:'구간 기록'}[d.type]||'직접 추가한 항목',on:d.enabled!==false});});
   /* 매일이 아닌 항목: 언제 보이는지 함께 표시 (예: 골격근량 매주 월요일 → 오늘 TODAY에는 없음) */
   const all=new Map(loadDailyCareDefinitions().map(d=>[d.id,d]));
   out.forEach(it=>{const d=all.get(it.id);if(!d)return;const t=cuSchedText(d);if(!t)return;
