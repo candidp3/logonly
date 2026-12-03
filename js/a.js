@@ -3399,7 +3399,7 @@ function openSnackRecord(dateKey=lifeLogKey(),index=null){
   const rows=loadSnackRecords()[dateKey]||[],old=index===null?null:rows[index];
   openRoutineInputSheet({
     mode:'snack',
-    title:index===null?snackBtn().name:snackBtn().name+' 수정',
+    title:index===null?snackBtn().name:snackBtn().name+' 기록 수정',
     hint:index===null?'먹은 간식을 간단히 적어주세요.':'내용과 시간을 수정할 수 있어요.',
     dateKey,index,
     value:old?.text||'',label:old?(old.label||''):(snackBtn().name!=='간식'?snackBtn().name:''),
@@ -3416,7 +3416,7 @@ function saveTodayNote(){
 }
 async function resetDayRecords(){
   const k=lifeLogKey();
-  if(!await appConfirm(`${k}\n\n이 날짜에 기록한 루틴, FREE TIME, DAILY CARE, 오늘 한 줄을 모두 초기화할까요?\n루틴 설정과 다른 날짜 기록은 그대로 유지됩니다.`))return;
+  if(!await appConfirm(`${k}\n\n이 날짜에 기록한 루틴, 프리타임, 데일리케어, 오늘 한 줄을 모두 초기화할까요?\n루틴 설정과 다른 날짜 기록은 그대로 유지됩니다.`))return;
 
   const allLogs=loadLifeLogs();
   delete allLogs[k];
@@ -6855,9 +6855,9 @@ renderInactiveRoutineManager=function(){
   if(n1)n1.textContent=`${cnt('daily')}개 사용 중`;if(n2)n2.textContent=`${cnt('free')}개 사용 중`;
   const hint=document.getElementById('routineKindHint');
   if(hint)hint.textContent=isFree
-    ?'TODAY의 FREE TIME에 모이는 활동이에요. 해야 할 일이 아니라, 시간을 들여 한 활동을 골라 시간이나 내용을 기록해요.'
+    ?'오늘 화면 프리타임에 모이는 활동이에요. 해야 할 일이 아니라, 시간을 들여 한 활동을 골라 시간이나 내용을 기록해요.'
     :'TODAY의 BREAKFAST · MORNING · LUNCH · AFTERNOON · EVENING에 시간대별로 나오는 체크리스트예요.';
-  const add=document.getElementById('routineKindAddBtn');if(add)add.textContent=isFree?'+ FREE TIME 항목 추가':'+ 일상 루틴 추가';
+  const add=document.getElementById('routineKindAddBtn');if(add)add.textContent=isFree?'+ 프리타임 항목 추가':'+ 일상 루틴 추가';
   document.getElementById('routineManagerActiveTab')?.classList.toggle('on',routineManagerMode==='active');
   document.getElementById('routineManagerInactiveTab')?.classList.toggle('on',routineManagerMode==='inactive');
   const root=document.getElementById('inactiveRoutineManagerList');if(!root)return;
@@ -6866,7 +6866,7 @@ renderInactiveRoutineManager=function(){
   const blocks=isFree?['free']:lifeBlockDefs().map(b=>b.id);
   const html=blocks.map(block=>{const items=rows.filter(r=>r.block===block).sort((a,b)=>(a.order||0)-(b.order||0));if(!items.length)return '';
     return `<div class="routineManagerGroup">${isFree?'':`<div class="routineManagerGroupTitle">${routineManagerBlockName(block)}</div>`}${items.map(r=>`<div class="routineManagerRow manageRow" role="button" tabindex="0" onclick="editRoutineFromManager('${r.id}')"><div class="routineManagerMain"><div class="routineManagerName">${escapeLife(r.icon||'')} ${escapeLife(r.name)}</div><div class="routineManagerMeta">${escapeLife(routineManagerRecurrenceText(r))}<span class="routineManagerType">${routineManagerTypeText(r)}</span></div></div><div class="routineManagerActions"><button class="oneOffVisBtn" onclick="event.stopPropagation();setRoutineEnabledFromManager('${r.id}',${wantEnabled?'false':'true'})">${wantEnabled?'숨기기':'다시 보이기'}</button><span class="manageChev" aria-hidden="true">›</span></div></div>`).join('')}</div>`;}).join('');
-  root.innerHTML=html||`<div class="routineManagerEmpty">${wantEnabled?'사용 중인':'숨긴'} ${isFree?'FREE TIME 항목':'일상 루틴'}이 아직 없어요.</div>`;
+  root.innerHTML=html||`<div class="routineManagerEmpty">${wantEnabled?'사용 중인':'숨긴'} ${isFree?'프리타임 항목':'일상 루틴'}이 아직 없어요.</div>`;
 };
 function addRoutineFromManager(){closeInactiveRoutineManager();openRoutineModal(null,routineManagerKind==='free'?'free':'morning');}
 (function(){
@@ -7139,7 +7139,7 @@ function syncRRBlocks(){try{RR_BLOCKS.length=0;lifeBlockDefs().forEach(b=>RR_BLO
 function lifeFillBlockSelect(cur){
   const sel=document.getElementById('rBlock');if(!sel)return;
   const keep=cur||sel.value;
-  sel.innerHTML=lifeBlockDefs().map(b=>`<option value="${b.id}">${escapeLife(b.name)} · ${escapeLife(b.sub)}</option>`).join('')+'<option value="free">FREE TIME · 취미·여유 시간에 고르는 활동</option>';
+  sel.innerHTML=lifeBlockDefs().map(b=>`<option value="${b.id}">${escapeLife(b.name)} · ${escapeLife(b.sub)}</option>`).join('')+'<option value="free">프리타임 · 여유 시간에 고르는 활동</option>';
   if(keep)sel.value=keep;if(sel._refresh)sel._refresh();
 }
 function openLifeBlockSettings(){
@@ -7212,7 +7212,7 @@ function openOneOffLog(defId,idx,dateKey){
   const k=dateKey||lifeLogKey(),kind=d.type==='mood'?'mood':d.type==='check'?'check':'memo';
   const cur=(idx!=null)?(loadOneOffLogs()[k]||[])[idx]:null;
   olCtx={defId,idx:idx==null?null:idx,k,kind,value:cur?cur.value:0};
-  document.getElementById('olTitle').textContent=`${[d.icon,d.name].filter(Boolean).join(' ')}${cur?' 수정':''}`;
+  document.getElementById('olTitle').textContent=`${[d.icon,d.name].filter(Boolean).join(' ')}${cur?' 기록 수정':''}`;
   document.getElementById('olMoodBox').hidden=kind!=='mood';
   const memo=document.getElementById('olMemo');memo.value=cur?cur.memo||'':'';
   document.getElementById('olMemoLab').textContent=kind==='memo'?'내용':'메모 (선택)';

@@ -215,7 +215,7 @@ try{const c=[...document.querySelectorAll('#calendarDetail .calInfoCard')].find(
 });
 /* 12. 예전 js/b.js:1632 */
 lgStep('renderCalendarDetail',12,function(r,k){
-try{calCompact(k||(typeof calSelectedKey!=='undefined'?calSelectedKey:''));}catch(e){console.warn(e);}
+if(typeof calCompact==='function')try{calCompact(k||(typeof calSelectedKey!=='undefined'?calSelectedKey:''));}catch(e){console.warn(e);}
 });
 /* 13. 예전 js/b.js:2667 */
 lgStep('renderCalendarDetail',13,function(r,k){
@@ -233,7 +233,7 @@ try{
       const eds=[...root.querySelectorAll('[onclick*="calGoEdit("]')];
       eds.forEach(b=>{
         if(b.classList.contains('calEdIc'))return;
-        b.classList.add('calEdIc');b.setAttribute('aria-label','고치기');b.innerHTML=appIconSvg('pencil');
+        b.classList.add('calEdIc');b.setAttribute('aria-label','수정');b.innerHTML=appIconSvg('pencil');
         const row=b.parentElement;
         if(row&&!row.dataset.edRow){row.dataset.edRow='1';row.classList.add('calEdRow');row.addEventListener('click',e=>{if(e.target.closest('button,a,input'))return;b.click();});}
       });
