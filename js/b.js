@@ -720,7 +720,7 @@ function rcRender(){
   if(q)ids=o.items.map((x,i)=>i).filter(i=>{const t=o.textOf(o.items[i]).toLowerCase();return t.includes(q)&&t!==q;});
   const shown=ids.slice(0,4);
   if(!shown.length&&q){o.box.innerHTML='';return;}
-  o.box.innerHTML=`<div class="rcHead">${q?'찾기':'이전 기록'}</div><div class="rcChips">`+
+  o.box.innerHTML=`<div class="rcHead">이전 기록</div><div class="rcChips">`+
     shown.map(i=>`<button type="button" class="rcChip" onclick="rcPick(${i})">${escapeLife(o.textOf(o.items[i]))}</button>`).join('')+
     (o.more&&o.items.length>shown.length?`<button type="button" class="rcChip rcMore" onclick="rcState.more()">더 보기</button>`:'')+`</div>`;
 }
@@ -6596,7 +6596,7 @@ function lgWidgetDcAdd(id,v,date,at){try{adjustDailyCareForDate(date||lifeLogKey
 (function(){
   const $=id=>document.getElementById(id);
   function tidy(){
-    document.querySelectorAll('#routineModal .edG .edGBox').forEach(b=>{if(!b.querySelector('.edGT')){const s=document.createElement('span');s.className='edGT';s.textContent='기록 화면';b.appendChild(s);}});
+    document.querySelectorAll('#routineModal .edG .edGBox').forEach(b=>{if(!b.querySelector('.edGT')){const s=document.createElement('span');s.className='edGT';s.textContent='보이기';b.appendChild(s);}});
     ['rLtUnitWrap','rCountOptions','rTimeOptions'].forEach(id=>$(id)?.querySelectorAll(':scope>.edHint').forEach(h=>h.remove()));
     const pw=$('rPauseWrap'),lb=pw&&pw.querySelector(':scope>label');if(lb&&!lb.__v4){lb.__v4=1;lb.innerHTML='잠시 쉬기 <span class="fieldHint">이 날까지</span>';}
     const ml=$('rIsMeal')?.closest('label');if(ml&&ml.lastChild&&ml.lastChild.nodeType===3)ml.lastChild.textContent='식사 기록에 넣기';
