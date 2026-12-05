@@ -89,7 +89,7 @@ th{background:var(--chip);position:sticky;top:0}
 <div class="banner hide" id="banner"></div>
 <div id="wrap">
   <main id="stage"><div id="cols"></div></main>
-  <aside id="panel">
+  <aside id="panel" class="hide">
     <h2 id="pTitle">화면을 고르세요</h2>
     <div class="meta" id="pMeta">각 화면 아래 [의견]을 누르면 이 칸에 그 화면 정보가 자동으로 들어가요.</div>
     <div id="pBody" class="hide">
@@ -113,11 +113,13 @@ th{background:var(--chip);position:sticky;top:0}
     <select id="fState"><option value="">모든 상태</option></select>
     <label style="font-size:12px"><input type="checkbox" id="fOpen" checked> 처리 안 한 의견만</label>
     <button class="btn sm" id="btnMd">수정 요청 복사</button>
+    <button class="btn sm" id="btnJson">JSON 복사</button>
     <button class="btn sm" id="btnExport">파일로 내보내기</button>
     <label class="btn sm">불러오기<input type="file" id="fileImp" accept=".json" hidden></label>
     <button class="btn sm" id="btnClose">닫기</button>
   </div>
   <div class="note" id="storeNote"></div>
+  <div id="outBox" class="hide" style="margin-bottom:10px"><div class="note" id="outNote"></div><textarea id="outTa" readonly style="min-height:160px;font:12px ui-monospace,Menlo,monospace"></textarea></div>
   <div id="allBody"></div>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -368,7 +370,7 @@ function renderPanel(){
   const mine=ST.notes.filter(n=>n.sid===c.sid).slice().reverse();
   $('nList').innerHTML=mine.length?mine.map(noteHtml).join(''):'<div class="note">이 화면에 남긴 의견이 없어요.</div>';
   $('nList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const n=ST.notes.find(x=>x.id===b.dataset.done);n.done=!n.done;storeSave();renderPanel();paintCol(c);});
-  $('nList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(!confirm('이 의견을 지울까요?'))return;ST.notes=ST.notes.filter(x=>x.id!==b.dataset.del);storeSave();renderPanel();paintCol(c);});
+  $('nList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 지워요';return;}ST.notes=ST.notes.filter(x=>x.id!==b.dataset.del);storeSave();renderPanel();paintCol(c);});
 }
 const KINDN={design:'디자인',func:'기능',etc:'기타'};
 function noteHtml(n){const ln=n.link&&ST.notes.find(x=>x.id===n.link);
@@ -414,11 +416,15 @@ function toMarkdown(){
     by[sid].forEach(n=>{md+=`- [${KINDN[n.kind]}] ${n.text.replace(/\n/g,' ')}${n.el?` (요소: ${n.el.text?'「'+n.el.text+'」 ':''}\`${n.el.path}\`)`:''}${n.link?` (연결: ${n.link})`:''} — ${n.ver}, ${n.at.slice(0,10)} [${n.id}]\n`;});});
   return md;
 }
+async function copyOut(text,what){
+  $('outBox').classList.remove('hide');$('outTa').value=text;
+  try{await navigator.clipboard.writeText(text);$('outNote').textContent=what+'을(를) 복사했어요. 아래 내용과 같아요.';}
+  catch(e){$('outNote').textContent='자동 복사가 막혀 있어요. 아래 칸을 눌러 전체 선택 후 복사해 주세요.';$('outTa').focus();$('outTa').select();}
+}
 function exportJson(){const b=new Blob([JSON.stringify(ST,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='logonly-review-'+localIso().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
 async function importJson(f){try{const j=JSON.parse(await f.text());if(!j||!j.screens||!Array.isArray(j.notes))throw new Error('검수센터 파일이 아니에요');
-  if(!confirm(`의견 ${j.notes.length}개를 불러와 지금 기록에 합칠까요?`))return;
   Object.assign(ST.screens,j.screens);const have=new Set(ST.notes.map(n=>n.id));j.notes.forEach(n=>{if(!have.has(n.id))ST.notes.push(n);});
-  await storeSave();renderAll();COLS.forEach(paintCol);toast('불러왔어요');}catch(e){toast('불러오지 못했어요: '+e.message);}}
+  await storeSave();renderAll();COLS.forEach(paintCol);toast(`의견 ${j.notes.length}개를 합쳐 불러왔어요`);}catch(e){toast('불러오지 못했어요: '+e.message);}}
 
 /* ---------- 시작 ---------- */
 function seg(id,key,cb){const s=$(id);s.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',String(UI[key])===b.dataset.v);b.onclick=()=>{UI[key]=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));cb&&cb();};});}
@@ -435,13 +441,15 @@ async function main(){
   $('btnAll').onclick=()=>{renderAll();$('mAll').classList.remove('hide');};
   $('btnClose').onclick=()=>$('mAll').classList.add('hide');
   $('fState').onchange=renderAll;$('fOpen').onchange=renderAll;
-  $('btnMd').onclick=async()=>{const md=toMarkdown();try{await navigator.clipboard.writeText(md);toast('수정 요청을 복사했어요');}catch(e){const w=window.open('','_blank');if(w){w.document.write('<pre>'+esc(md)+'</pre>');}}};
+  $('btnMd').onclick=()=>copyOut(toMarkdown(),'수정 요청');
+  $('btnJson').onclick=()=>copyOut(JSON.stringify(ST,null,1),'검수 기록 JSON');
+  if(window.claude)$('btnExport').classList.add('hide');
   $('btnExport').onclick=exportJson;$('fileImp').onchange=e=>{if(e.target.files[0])importJson(e.target.files[0]);e.target.value='';};
   $('btnSave').onclick=saveNote;$('btnPick').onclick=startPick;$('btnUnpick').onclick=()=>{PICK=null;renderPanel();};
   $('stDesign').onchange=e=>setState('design',e.target.value);$('stFunc').onchange=e=>setState('func',e.target.value);
   try{await loadApp();}catch(e){$('banner').textContent=e.message;$('banner').classList.remove('hide');return;}
   await storeInit();
-  if(!DB){$('banner').textContent='의견은 이 브라우저에만 저장돼요. 다른 기기에서 보려면 [의견 모아보기 › 파일로 내보내기]를 써 주세요.';$('banner').classList.remove('hide');}
+  if(!DB){$('banner').textContent='의견은 이 브라우저에만 저장돼요. 다른 기기로 옮기려면 [의견 모아보기 › JSON 복사]를 써 주세요.';$('banner').classList.remove('hide');}
   buildCols();
 }
 main();
