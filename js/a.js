@@ -802,7 +802,6 @@ function saveOneOffRecordEditor(){
   const asMeal=document.getElementById('oneOffAsMeal')?.checked!==false;
   const icon=document.getElementById('oneOffEditIcon')?.value.trim()||'';
   const unit=type==='numeric'?(document.getElementById('oneOffEditUnit')?.value.trim()||''):'';
-  if(type==='numeric'&&!unit)return appAlert('숫자형 기록의 단위를 입력해 주세요.');
 
   const defs=loadOneOffDefinitions();
   const existing=id?defs.find(x=>x.id===id):null;
