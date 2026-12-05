@@ -46,6 +46,9 @@ jobs:
           npm ci
           npm run sync
 
+      - name: 검수 전용 파일이 앱에 들어가지 않았는지 확인
+        run: bash dev/review/check-apk.sh native/www native/android/app/src/main/assets/public
+
       - name: 테스트용 앱(APK) 만들기
         working-directory: native/android
         run: |
