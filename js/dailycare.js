@@ -50,7 +50,10 @@
   window.lgDcTotal=total;
   const hr=dcHasRecord;
   dcHasRecord=function(id,card){
-    try{const d=dcDefOf(id)||{};if(d.type==='cumulative'||id==='protein'||id==='water')return total(id,activeDateKey)>0;}catch(e){}
+    try{const d=dcDefOf(id)||{};
+      /* 1209: 메모 항목은 메모 기록(숨은 퀵로그 dm_ 또는 식사 기록)이 있으면 기록함 (전에는 늘 '기록 없음') */
+      if(d.special==='memo'){const k=activeDateKey;if(oneOffLogsOn(k,'dm_'+id).length)return true;return (loadSnackRecords()[k]||[]).some(x=>x&&x.label===d.name&&String(x.text||'').trim());}
+      if(d.type==='cumulative'||id==='protein'||id==='water')return total(id,activeDateKey)>0;}catch(e){}
     return hr.apply(this,arguments);
   };
   async function clearCum(id){

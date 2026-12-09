@@ -1703,3 +1703,87 @@
   try{lgWrapAny('renderOneOffSettings',f=>function(){const r=f.apply(this,arguments);try{deco();}catch(e){}return r;});}catch(e){}
   try{lgWrapAny('closeOneOffManage',f=>function(){SEL=null;return f.apply(this,arguments);});}catch(e){}
 })();
+
+/* ===== 1209 검수센터 1차 수정 (데일리케어 편집창 · 식사 기록 연동 · 달력)
+   B1 목표 칸 '선택' · B2 예시(한 번 재기 kg·50, 더해 가기 ml·2000) · B3 구간 칸 이름에서 '목표'·'(이상)' 빼기 · B4 시작·끝 이름 예시
+   C1·C2 퀵로그 '식사 기록에 넣기'(일상 루틴과 같은 체크) + 켜면 '캘린더에 보일 짧은 이름'
+   C3 데일리케어 메모에도 같은 체크 + 짧은 이름 (숨은 퀵로그 dm_ 의 asMeal) · 짧은 이름은 qlCalLabel_v1 {퀵로그 id: 이름}
+   D1 달력 식사: 짧은 이름이 없으면 아침·점심·저녁 대신 항목 이름 ===== */
+(function(){
+  const $=id=>document.getElementById(id);
+  const CK='qlCalLabel_v1';
+  const calAll=()=>{try{return JSON.parse(localStorage.getItem(CK)||'{}')||{};}catch(e){return {};}};
+  const calSet=(id,v)=>{if(!id)return;const a=calAll();v=String(v||'').trim();if(v)a[id]=v;else delete a[id];try{localStorage.setItem(CK,JSON.stringify(a));}catch(e){}};
+  function hint(l){
+    if(!l||l.querySelector('.lgOptHint,.fieldHint'))return;
+    let w=l.querySelector(':scope>.lgLabT');
+    if(!w){const n=[...l.childNodes].find(c=>c.nodeType===3&&c.nodeValue.trim());if(!n)return;w=document.createElement('span');w.className='lgLabT';w.textContent=n.nodeValue.trim()+' ';n.replaceWith(w);}
+    else w.textContent=w.textContent.trim()+' ';
+    const h=document.createElement('span');h.className='fieldHint lgOptHint';h.textContent='선택';w.append(h);
+  }
+  function calRow(id,inp){
+    const w=document.createElement('div');w.id=id;w.className='dailyCareFormWide lgCalRow';
+    w.innerHTML=`<label class="lgCalLab"><span class="lgLabT">캘린더에 보일 짧은 이름 <span class="fieldHint lgOptHint">선택</span></span><input id="${inp}" maxlength="12" placeholder="예: 아침, 점심, 저녁, 단백질"></label>`;
+    return w;
+  }
+  /* ---------- 데일리케어 편집창 ---------- */
+  const REN={'목표 시작 시각':'시작 시각','목표 종료 시각':'종료 시각','목표 시간 (이상)':'목표 시간'};
+  function dcMode(){const on=document.querySelector('#rmBoxDc .rmM.on'),sub=document.querySelector('#rmBoxDc .rmS.on');const m=on&&/rmPick\('(\w+)'\)/.exec(on.getAttribute('onclick')||'');const s=sub&&/rmSub\('(\w*)'\)/.exec(sub.getAttribute('onclick')||'');return (m?m[1]:'')+(s&&s[1]?'.'+s[1]:'');}
+  function dcFix(){
+    const m=$('dailyCareItemModal');if(!m||m.classList.contains('hide'))return;
+    m.querySelectorAll('label').forEach(l=>{const host=l.querySelector(':scope>.lgLabT')||l;const n=[...host.childNodes].find(c=>c.nodeType===3&&c.nodeValue.trim());if(!n)return;const v=n.nodeValue.trim();if(REN[v])n.nodeValue=REN[v]+' ';});
+    hint($('dailyCareTargetField'));
+    const md=dcMode(),u=$('dailyCareEditUnit'),t=$('dailyCareEditTarget');
+    if(md==='num.once'){if(u)u.placeholder='예: kg';if(t)t.placeholder='예: 50';}
+    else if(md==='num.add'){if(u)u.placeholder='예: ml';if(t)t.placeholder='예: 2000';}
+    const sl=$('dailyCareDurationStartLabel'),el=$('dailyCareDurationEndLabel');if(sl)sl.placeholder='예: 취침';if(el)el.placeholder='예: 기상';
+    /* C3 메모: 식사 기록에 넣기 + 짧은 이름 */
+    const box=$('rmBoxDc');
+    if(box&&!$('dcMealBox')){
+      const lb=document.createElement('label');lb.id='dcMealBox';lb.className='dailyCareFormWide edChk';lb.innerHTML='<input id="dcAsMeal" type="checkbox">식사 기록에 넣기';
+      const row=calRow('dcCalRow','dcCalLabel');
+      const after=$('dailyCareColorField')||box;after.parentNode.insertBefore(row,after);row.before(lb);
+      $('dcAsMeal').addEventListener('change',dcFix);
+      const id=$('dailyCareEditId')?.value||'';let on=false;
+      if(id){const q=loadOneOffDefinitions().find(x=>x.id==='dm_'+id);on=!!(q&&q.asMeal!==false&&(loadDailyCareDefinitions().find(x=>x.id===id)||{}).special==='memo');}
+      $('dcAsMeal').checked=on;$('dcCalLabel').value=id?(calAll()['dm_'+id]||''):'';
+    }
+    const memo=md==='memo';$('dcMealBox')?.classList.toggle('hide',!memo);$('dcCalRow')?.classList.toggle('hide',!(memo&&$('dcAsMeal')?.checked));
+  }
+  ['openDailyCareItemEditor','updateDailyCareEditorFields'].forEach(fn=>{try{lgWrapAny(fn,f=>function(){
+    if(fn==='openDailyCareItemEditor'){$('dcMealBox')?.remove();$('dcCalRow')?.remove();}
+    const r=f.apply(this,arguments);setTimeout(dcFix,150);setTimeout(dcFix,300);return r;});}catch(e){}});
+  document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#rmBoxDc'))setTimeout(dcFix,120);},true);
+  try{lgWrapAny('saveDailyCareItemEditor',f=>function(){
+    const oldId=$('dailyCareEditId')?.value||'',name=($('dailyCareEditName')?.value||'').trim(),memo=dcMode()==='memo';
+    const meal=!!$('dcAsMeal')?.checked,lab=$('dcCalLabel')?.value||'';const before=new Set(loadDailyCareDefinitions().map(d=>d.id));
+    const r=f.apply(this,arguments);
+    if(memo)try{const defs=loadDailyCareDefinitions();const d=oldId?defs.find(x=>x.id===oldId):[...defs].reverse().find(x=>!before.has(x.id)&&x.name===name);
+      if(d){const qd=loadOneOffDefinitions(),i=qd.findIndex(x=>x.id==='dm_'+d.id);if(i>=0&&(qd[i].asMeal!==false)!==meal){qd[i]={...qd[i],asMeal:meal};saveOneOffDefinitions(qd);}calSet('dm_'+d.id,lab);}}catch(e){console.warn(e);}
+    return r;});}catch(e){}
+  /* ---------- 퀵로그 편집창 ---------- */
+  function qlFix(){
+    const mb=$('oneOffMealBox');if(!mb)return;
+    if(!mb.classList.contains('edChk')){mb.classList.add('edChk');mb.classList.remove('oneOffCheckRow');}
+    const sp=mb.querySelector('span');if(sp&&sp.textContent!=='식사 기록에 넣기')sp.textContent='식사 기록에 넣기';
+    if(!$('qlCalRow')){const row=calRow('qlCalRow','qlCalLabel');mb.after(row);$('oneOffAsMeal')?.addEventListener('change',qlVis);
+      const id=$('oneOffEditId')?.value||'';$('qlCalLabel').value=id?(calAll()[id]||''):'';}
+    qlVis();
+  }
+  function qlVis(){const mb=$('oneOffMealBox'),row=$('qlCalRow');if(row)row.classList.toggle('hide',!(mb&&!mb.hidden&&$('oneOffAsMeal')?.checked));}
+  try{lgWrapAny('openOneOffRecordEditor',f=>function(){$('qlCalRow')?.remove();const r=f.apply(this,arguments);setTimeout(qlFix,0);setTimeout(qlFix,150);return r;});}catch(e){}
+  try{lgWrapAny('updateOneOffEditorFields',f=>function(){const r=f.apply(this,arguments);try{qlVis();}catch(e){}return r;});}catch(e){}
+  try{lgWrapAny('saveOneOffRecordEditor',f=>function(){
+    const oldId=$('oneOffEditId')?.value||'',name=($('oneOffEditName')?.value||'').trim(),lab=$('qlCalLabel')?.value;const before=new Set(loadOneOffDefinitions().map(d=>d.id));
+    const r=f.apply(this,arguments);
+    if(lab!==undefined)try{let id=oldId;if(!id){const n=loadOneOffDefinitions().filter(d=>!before.has(d.id)&&d.name===name);id=n.length?n[n.length-1].id:'';}calSet(id,lab);}catch(e){}
+    return r;});}catch(e){}
+  /* ---------- 달력 식사 ---------- */
+  try{lgWrapAny('calendarMealSummary',f=>function(k,routines,logs){
+    try{routines=(routines||[]).map(r=>(isMealFreeRoutine(r)&&!String(r.calendarLabel||'').trim()&&r.name)?{...r,calendarLabel:r.name}:r);}catch(e){}
+    let h=f.call(this,k,routines,logs);
+    try{const a=calAll();if(Object.keys(a).length){const defs=loadOneOffDefinitions();(loadSnackRecords()[k]||[]).forEach((x,i)=>{
+      const d=defs.find(q=>q.name===x?.label&&a[q.id]);if(!d)return;
+      h=h.replace(`onclick="openSnackRecord('${k}',${i})"><span class="calMealLabel">${escapeLife(x.label)}</span>`,`onclick="openSnackRecord('${k}',${i})"><span class="calMealLabel">${escapeLife(a[d.id])}</span>`);});}}catch(e){}
+    return h;});}catch(e){}
+})();

@@ -474,3 +474,12 @@ html #oneOffLogModal.lifeModal.lgMemoMode{align-items:center!important;padding:1
 #dailyCareItemModal #dcTimeRow .fieldHint{display:inline!important;margin-left:4px}
 #dailyCareItemModal .ufMore{margin-top:16px!important}
 #oneOffSettingsList.mgSelecting .oneOffSettingRow.mgOff{opacity:.4;pointer-events:none}
+
+/* 1209 B4·B5: 데일리케어 구간 칸 글자·입력칸을 다른 메뉴 편집창과 같게 */
+#dailyCareItemModal .dailyCareDurationEditorGrid label,#dailyCareItemModal .dailyCareDurationEditorGrid label>.lgLabT{font-size:13px!important;font-weight:600!important;color:var(--rc-tx2)!important}
+#dailyCareItemModal .dailyCareDurationEditorGrid input{font-size:15px!important;font-weight:400!important}
+#dailyCareItemModal .dailyCareDurationEditorGrid label span:not(.lgLabT):not(.fieldHint){font-size:14px!important;font-weight:400!important;color:var(--rc-tx2)!important}
+/* 1209 C: 식사 기록에 넣기 · 캘린더에 보일 짧은 이름 */
+#oneOffMealBox[hidden]{display:none!important}
+.lgCalRow.hide,#dcMealBox.hide{display:none!important}
+.lgCalRow label{display:flex!important;flex-direction:column;gap:5px}

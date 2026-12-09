@@ -319,8 +319,8 @@ const RW_PRESETS=[
   {name:'외국어 공부',ic:'speak',type:'time',target:20},{name:'샤워',ic:'shower',type:'check'},{name:'일찍 자기',ic:'bed',type:'check'}
 ];
 const RW_FREE_PRESETS=[
-  {name:'독서',ic:'book',type:'time'},{name:'산책',ic:'shoe',type:'time'},{name:'운동',ic:'dumbbell',type:'check'},{name:'음악 듣기',ic:'music',type:'check'},
-  {name:'그림 그리기',ic:'palette',type:'time'},{name:'게임',ic:'gamepad',type:'time'},{name:'영화·드라마',ic:'cinema',type:'check'},{name:'자전거',ic:'bike',type:'time'},{name:'그냥 쉬기',ic:'cloud',type:'check'}
+  {name:'독서',ic:'book',type:'time',target:30},{name:'산책',ic:'shoe',type:'time',target:30},{name:'운동',ic:'dumbbell',type:'check'},{name:'음악 듣기',ic:'music',type:'check'},
+  {name:'그림 그리기',ic:'palette',type:'time',target:30},{name:'게임',ic:'gamepad',type:'time'},{name:'영화·드라마',ic:'cinema',type:'check'},{name:'자전거',ic:'bike',type:'time',target:30},{name:'그냥 쉬기',ic:'cloud',type:'check'}
 ];
 const RW_ICON_WORDS=[ /* 1204-32: 이름 → 아이콘 (구체적인 말부터 확인. 예: '산책'이 '책'보다 먼저) */
   [/수영|아쿠아/,'swim'],[/프리다이빙|다이빙|스태틱|숨\s*참/,'divemask'],[/등산|하이킹|트레킹|클라이밍|암벽/,'mountain'],[/테니스/,'tennis'],[/배드민턴/,'badminton'],[/농구/,'basketball'],[/복싱|권투|킥복싱|주짓수/,'boxing'],[/골프/,'golf'],[/줄넘기/,'jumprope'],
@@ -367,8 +367,7 @@ function rwNext(){
 function rwPick(i){
   const list=rw.isFree?RW_FREE_PRESETS:RW_PRESETS,p=list[i];if(!p)return;
   Object.assign(rw,{name:p.name,ic:p.ic,type:p.type,target:p.target||'',unit:'',fromPreset:true});
-  if(rw.isFree){rwSave();return;}
-  rw.step=1;rwRender();
+  rw.step=1;rwRender(); /* 1209 A2: 프리타임도 고른 항목에 맞는 구분·세부를 보여 줌 */
 }
 function rwQuick(){ /* 이름만 쓰고 바로 추가: 체크 · 매일 */
   const v=(document.getElementById('rwName')?.value||'').trim();if(!v){document.getElementById('rwName')?.focus();return;}
@@ -450,6 +449,7 @@ function swSet(k,v){sw.d[k]=v;const b=document.getElementById('swBody'),y=b?b.sc
 function swNext(){
   if(!sw)return;const def=SW_DEFS[sw.kind],st=def.steps(sw.d),cur=st[sw.step];
   if(cur.check&&!cur.check(sw.d))return;
+  if(sw.kind==='dc'&&sw.step===1&&sw.d.type==='check'){const d={...sw.d};swClose();Promise.resolve(def.save(d)).catch(e=>console.warn(e));return;}
   if(sw.step>=st.length-1){const k=sw.kind,d={...sw.d};swClose();Promise.resolve(def.save(d)).catch(e=>console.warn(e));return;}
   sw.step++;swRender();
 }
@@ -459,7 +459,8 @@ function swNameStep(o){
   return {check:d=>{const v=(document.getElementById('swName')?.value||'').trim();if(!v){document.getElementById('swName')?.focus();return false;}d.name=v;if(!d.ic||!d.preset)d.ic=swIco(v,o.icon);return true;},
     render:d=>{const ps=o.presets?o.presets():[];
       return {h:`<h1 class="obTitle">${o.title}</h1><p class="obSub">${o.sub}</p>
-        <input id="swName" class="rwInput" maxlength="30" placeholder="${o.ph}" value="${swEsc(d.name)}" oninput="sw.d.name=this.value;sw.d.preset=false" onkeydown="if(event.key==='Enter'){event.preventDefault();swNext();}">
+        <input id="swName" class="rwInput" maxlength="30" placeholder="${o.ph}" value="${swEsc(d.name)}" oninput="sw.d.name=this.value;sw.d.preset=false;swIcoPreview()" onkeydown="if(event.key==='Enter'){event.preventDefault();swNext();}">
+        <div id="swIcoPreview" class="rwIcoPreview" data-fb="${o.icon||''}"></div>
         ${o.extra?o.extra(d):''}
         ${ps.length?`<div class="obGroup">추천</div><div class="rwChips">${ps.map((p,i)=>p.hide?'':`<button type="button" class="rwChip" onclick="swPreset(${i})"><span class="obPvIc">${obIcon(p.ic)}</span>${swEsc(p.name)}${p.tag?` <small>${swEsc(p.tag)}</small>`:''}</button>`).join('')}</div>`:''}`,
         f:`<button type="button" class="obBtn" onclick="swNext()">다음</button>${o.detail!==false?`<div class="obNote"><button type="button" class="obLink" onclick="swDetail()">자세히 설정</button></div>`:''}`};},focus:'swName'};
@@ -475,8 +476,8 @@ const SW_DEFS={
   dc:{
     presets:()=>{const have=new Set(loadDailyCareDefinitions().filter(x=>x.enabled!==false).map(x=>String(x.name).trim()));return [
       {name:'커피',ic:'coffee',type:'cumulative',unit:'잔',target:'',step:1,tag:'잔'},{name:'체중',ic:'scale',type:'numeric',unit:'kg',target:'',tag:'kg'},
-      {name:'걸음 수',ic:'shoe',type:'numeric',unit:'걸음',target:6000,tag:'걸음'},{name:'영양제',ic:'pill',type:'cumulative',unit:'개',target:1,step:1,tag:'개'},
-      {name:'낮잠',ic:'bed',type:'duration',target:'',tag:'시간'},{name:'스트레칭',ic:'pulse',type:'cumulative',unit:'분',target:10,step:5,tag:'분'}
+      {name:'걸음 수',ic:'shoe',type:'numeric',unit:'걸음',target:6000,tag:'6,000걸음'},{name:'영양제',ic:'pill',type:'cumulative',unit:'개',target:1,step:1,tag:'1개'},
+      {name:'낮잠',ic:'bed',type:'duration',target:30,tag:'30분'},{name:'스트레칭',ic:'pulse',type:'cumulative',unit:'분',target:10,step:5,tag:'10분'}
     ].map(p=>({...p,hide:have.has(p.name)}));},
     afterPreset:()=>2,
     steps:d=>[
@@ -506,7 +507,7 @@ const SW_DEFS={
   },
   ql:{
     presets:()=>{const have=new Set(loadOneOffDefinitions().map(x=>String(x.name).trim()));return [
-      {name:'몸무게',ic:'scale',type:'numeric',unit:'kg'},{name:'간식',ic:'cookie',type:'meal',asMeal:true},{name:'야식',ic:'bowl',type:'meal',asMeal:true},
+      {name:'몸무게',ic:'scale',type:'numeric',unit:'kg',tag:'kg'},{name:'간식',ic:'cookie',type:'meal',asMeal:true},{name:'야식',ic:'bowl',type:'meal',asMeal:true},
       {name:'음주',ic:'cup',type:'check'},{name:'두통',ic:'alert',type:'check'},{name:'기분',ic:'smile',type:'mood'}
     ].map(p=>({...p,hide:have.has(p.name)}));},
     afterPreset:null,
@@ -569,12 +570,17 @@ const SW_DEFS={
     detail:d=>{SW_DEFS.bk.fill(d);}
   }
 };
+/* 1209 A4: 이름을 보고 고른 아이콘 미리보기 (일상 루틴 마법사와 같음) */
+function swIcoPreview(){const el=document.getElementById('swIcoPreview');if(!el||!sw)return;const n=(sw.d.name||'').trim();const ic=sw.d.preset&&sw.d.ic?sw.d.ic:swIco(n,el.dataset.fb||'');el.innerHTML=n?`<span class="obPvIc">${obIcon(ic)}</span> 아이콘은 이름을 보고 골랐어요`:'';}
+/* 1209 A1: 데일리케어에서 '체크'를 고르면 단위 화면 없이 바로 추가 */
+function swFootLbl(){if(!sw||sw.kind!=='dc'||sw.step!==1)return;const b=document.querySelector('#swFoot .obBtn');if(b)b.textContent=(sw.d.type||'check')==='check'?'추가하기':'다음';}
 function swRender(){
   const def=SW_DEFS[sw.kind],st=def.steps(sw.d),cur=st[sw.step];
   document.getElementById('swBar').style.width=`${Math.round((sw.step+1)/st.length*100)}%`;
   const r=cur.render(sw.d);
   document.getElementById('swBody').innerHTML=`<div class="obPane">${r.h}</div>`;document.getElementById('swFoot').innerHTML=r.f;
   if(cur.focus)setTimeout(()=>{const i=document.getElementById(cur.focus);if(i&&!sw?.d.name)i.focus();},50);
+  try{swIcoPreview();swFootLbl();}catch(e){}
 }
 openDailyCareItemEditor=function(id){if(!id&&!window.__lgDirect)return swOpen('dc');return SW_ORIG.dc.apply(this,arguments);};
 openOneOffRecordEditor=function(id){if(!id&&!window.__lgDirect)return swOpen('ql');return SW_ORIG.ql.apply(this,arguments);};
@@ -5134,7 +5140,6 @@ function rtTypeOf(r){if(!r)return 'check';if(r.range)return 'range';if(r.lt)retu
       if(list&&/rwSet\('type'/.test(list.innerHTML)){
         const box=document.createElement('div');box.id='rmBoxRw';box.className='rmBox';list.replaceWith(box);
         if(!rw.type)rw.type='check';
-        if(rw.isFree&&!rw._rmInit){rw._rmInit=1;if(rw.type==='check'&&!rw.fromPreset)rw.type='time';}
         rmMount('rmBoxRw','rt',rw.type,t=>{rw.type=t;},k=>{
           if(k==='time.dur')return `<div class="rmExtra">목표 <input type="number" inputmode="numeric" min="1" value="${escapeLife(rw.target||'')}" placeholder="없음" oninput="rw.target=this.value"> 분</div>`;
           if(k==='num.add')return `<div class="rmExtra">목표 <input type="number" inputmode="numeric" min="1" value="${escapeLife(rw.target||'')}" placeholder="없음" oninput="rw.target=this.value"> <input class="rmUnit" maxlength="6" value="${escapeLife(rw.unit||'')}" placeholder="회" oninput="rw.unit=this.value"></div>`;
@@ -5212,8 +5217,8 @@ function rmRangeDone(del){const cb=window._rmRangeCb;const v=del?null:rmRangeVal
       const list=document.querySelector('.obList');
       if(list&&/swSet\('type'/.test(list.innerHTML)&&sw&&(sw.kind==='ql'||sw.kind==='dc')){
         const cat=sw.kind,box=document.createElement('div');box.id='rmBoxSw';box.className='rmBox';list.replaceWith(box);
-        if(!sw.d.type)sw.d.type=cat==='dc'?'cumulative':'numeric';
-        rmMount('rmBoxSw',cat,sw.d.type,t=>{sw.d.type=t;},k=>{
+        if(!sw.d.type)sw.d.type='check'; /* 1209 A1 */
+        rmMount('rmBoxSw',cat,sw.d.type,t=>{sw.d.type=t;swFootLbl();},k=>{
           const v=key=>escapeLife(sw.d[key]||'');
           if(k==='num.once'||k==='num.add')return `<div class="rmExtra">단위 <input class="rmUnit" maxlength="6" value="${v('unit')}" placeholder="${k==='num.add'?'회':'kg'}" oninput="sw.d.unit=this.value"></div>`;
           return '';
