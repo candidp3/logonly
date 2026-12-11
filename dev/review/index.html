@@ -55,6 +55,10 @@ textarea{width:100%;min-height:84px;resize:vertical}
 .nlist{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .n{border:1px solid var(--line);border-radius:10px;padding:8px 9px;font-size:13px}
 .n.done{opacity:.55}
+.n.fix{border-color:#8cc5a8;background:#f2faf5}
+.fixbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#1e5a44}
+.chip.fx{background:#dcefe6;color:#1e5a44}
+.chip.sc{background:#efe7fb;color:#4b2a86}
 .n .h{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--sub);margin-bottom:3px;flex-wrap:wrap}
 .n .el{font:11px ui-monospace,Menlo,monospace;color:#7a5800;word-break:break-all}
 .n pre{white-space:pre-wrap;margin:0;font:inherit}
@@ -76,6 +80,7 @@ th{background:var(--chip);position:sticky;top:0}
   <h1>LOGONLY 검수센터<small id="ver">버전 확인 중…</small></h1>
   <div class="grp"><label>창</label><select id="selWin"></select></div>
   <div class="grp" id="typeGrp"><label>기록 유형</label><select id="selType"></select></div>
+  <div class="grp" id="modeGrp"><label>모드</label><span class="seg" id="segMode"><button data-v="edit" class="on">편집</button><button data-v="add">추가</button></span></div>
   <div class="grp"><label>테마</label><span class="seg" id="segTheme"><button data-v="light" class="on">밝게</button><button data-v="dark">어둡게</button></span></div>
   <div class="grp"><label>글자</label><span class="seg" id="segFont"><button data-v="small">작게</button><button data-v="normal" class="on">보통</button><button data-v="large">크게</button></span></div>
   <div class="grp"><label>너비</label><span class="seg" id="segW"><button data-v="360">360</button><button data-v="412" class="on">412</button></span></div>
@@ -98,6 +103,8 @@ th{background:var(--chip);position:sticky;top:0}
       <div class="note" id="fpNote"></div>
       <div class="field" style="margin-top:10px"><span>의견 종류</span>
         <span class="seg" id="segKind"><button data-v="design" class="on">디자인</button><button data-v="func">기능</button><button data-v="etc">기타</button></span></div>
+      <div class="field" id="scopeField"><span>적용 범위 (같은 의견을 여러 화면에 한 번에)</span>
+        <span class="seg" id="segScope" style="flex-wrap:wrap"><button data-v="one" class="on">이 화면만</button><button data-v="menu">이 메뉴 모든 유형</button><button data-v="type">네 메뉴 (이 유형)</button><button data-v="all">네 메뉴 · 모든 유형</button></span></div>
       <div class="field"><span>수정 의견</span><textarea id="nText" placeholder="예: 저장 버튼을 다른 메뉴처럼 오른쪽으로"></textarea></div>
       <div class="field"><span>고른 요소 (선택)</span><div id="nPicked" class="picked hide"></div>
         <div class="row" style="display:flex;gap:6px"><button class="btn sm" id="btnPick">화면에서 요소 고르기</button><button class="btn sm hide" id="btnUnpick">요소 지우기</button></div></div>
@@ -112,6 +119,7 @@ th{background:var(--chip);position:sticky;top:0}
     <b style="font-size:15px;margin-right:auto">의견 모아보기</b>
     <select id="fState"><option value="">모든 상태</option></select>
     <label style="font-size:12px"><input type="checkbox" id="fOpen" checked> 처리 안 한 의견만</label>
+    <label style="font-size:12px"><input type="checkbox" id="fFix"> 확인할 것만 (Claude가 고친 것)</label>
     <button class="btn sm" id="btnMd">수정 요청 복사</button>
     <button class="btn sm" id="btnJson">JSON 복사</button>
     <button class="btn sm" id="btnExport">파일로 내보내기</button>
@@ -137,7 +145,7 @@ const TYPES=[['check','','체크','체크'],['num','once','숫자 · 한 번 재
   ['time','dur','시간 · 얼마나','시간-얼마나'],['time','range','시간 · 시작~끝','시간-시작끝'],['time','train','시간 · 훈련 타이머','시간-훈련'],['memo','','메모','메모']];
 const tkey=t=>t[1]?t[0]+'-'+t[1]:t[0];
 const WINS=[
-  ['add','항목 추가창 (마법사)',false],['addDetail','항목 추가창 (자세히 쓰기)',true],['itemMenu','항목 편집 버튼창 (···)',true],['edit','항목 편집창',true],
+  ['add','항목 추가창 (마법사)',false],['form','항목 추가·편집창 (자세히)',true],['itemMenu','항목 편집 버튼창 (···)',true],
   ['record','기록 입력창',true],['reMenu','기록 수정 버튼창 (다시 눌렀을 때)',true],['reEdit','기록 수정창',true],
   ['special','특수 항목 (수면·물·단백질·간식)',false],['main','앱 화면 (오늘·달력·취미·기록·설정)',false]];
 const SPECIAL=[['sleep','수면','dc','수면'],['water','물','dc','물'],['protein','단백질','dc','단백질'],['snack','간식','ql','간식']];
@@ -151,30 +159,68 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200);}
 
 /* ---------- 설정 ---------- */
-const UI={win:'edit',type:'num-once',theme:'light',font:'normal',w:412,z:0.75,kind:'design'};
+const UI={win:'form',formMode:'edit',scope:'one',type:'num-once',theme:'light',font:'normal',w:412,z:0.75,kind:'design'};
 let APP='',APPHTML='',SEED=null,VER='?';
 
 /* ---------- 검수 기록 저장 (artifact db → 없으면 이 브라우저) ---------- */
 const STORE_KEY='lgReview_v1';
-let ST={v:1,screens:{},notes:[]},DB=null;
+let ST={v:1,screens:{},notes:[],del:{}},DB=null;
+const now=()=>Date.now();
+const touch=o=>{if(o)o.u=now();return o;};
+/* 예전 기록 옮기기: '항목 추가창(자세히)'·'항목 편집창' → 한 화면 '항목 추가·편집창' (form) */
+function migrate(st){
+  st=st||{};st.screens=st.screens||{};st.notes=st.notes||[];st.del=st.del||{};
+  const RANK={'미검토':0,'설계 확정':1,'검수 대기':2,'최종 승인':3};
+  const ms=(x,y)=>{if(x===undefined)return y;if(y===undefined)return x;if(x==='수정 필요'||y==='수정 필요')return '수정 필요';return (RANK[x]||0)<=(RANK[y]||0)?x:y;};
+  Object.keys(st.screens).forEach(k=>{const m=/^(\w+)\.(addDetail|edit)\.(.+)$/.exec(k);if(!m)return;const nk=`${m[1]}.form.${m[3]}`,s=st.screens[k],t=st.screens[nk];
+    const o=t?{...t}:{};o.design=ms(t&&t.design,s.design);o.func=ms(t&&t.func,s.func);
+    if(s.approvedFp){if(m[2]==='addDetail'){o.approvedFpAdd=s.approvedFp;o.approvedVerAdd=s.approvedVer;}else{o.approvedFp=s.approvedFp;o.approvedVer=s.approvedVer;o.approvedAt=s.approvedAt;}}
+    o.u=Math.max((t&&t.u)||0,s.u||0);st.screens[nk]=o;delete st.screens[k];});
+  st.notes.forEach(n=>{const m=/^(\w+)\.(addDetail|edit)\.(.+)$/.exec(n.sid||'');if(m){n.origSid=n.origSid||n.sid;n.sid=`${m[1]}.form.${m[3]}`;}
+    const q=/^([\w*]+)\.(addDetail|edit)\.(.+)$/.exec(n.scope||'');if(q)n.scope=`${q[1]}.form.${q[3]}`;});
+  const g={};st.notes.forEach(n=>{const k=n.sid+'|'+String(n.text||'').trim();(g[k]=g[k]||[]).push(n);});
+  Object.values(g).forEach(a=>{if(a.length>1&&a.some(n=>n.done))a.forEach(n=>{if(!n.done){n.done=true;n.autoDone='추가·편집창을 합치며 같은 의견 정리';}});});
+  return st;
+}
+/* 두 기록 합치기: 화면·의견마다 나중에 바뀐 쪽을 남김 (Claude와 동시에 고쳐도 덮어쓰지 않음) */
+function mergeSt(a,b){
+  const o={v:1,screens:{},notes:[],del:{...(a.del||{}),...(b.del||{})}};
+  new Set([...Object.keys(a.screens||{}),...Object.keys(b.screens||{})]).forEach(k=>{const x=(a.screens||{})[k],y=(b.screens||{})[k];o.screens[k]=!x?y:!y?x:((y.u||0)>=(x.u||0)?y:x);});
+  const m=new Map();[...(a.notes||[]),...(b.notes||[])].forEach(n=>{const p=m.get(n.id);if(!p||(n.u||0)>=(p.u||0))m.set(n.id,n);});
+  o.notes=[...m.values()].filter(n=>!((o.del[n.id]||0)>=(n.u||1))).sort((p,q)=>String(p.at).localeCompare(String(q.at)));
+  return o;
+}
+async function pull(){if(!DB)return null;const s=await DB.doc('review/main').get();const d=s&&(typeof s.data==='function'?s.data():s.data||s);return d&&d.json?migrate(JSON.parse(d.json)):null;}
 async function storeInit(){
   try{if(window.claude&&claude.use){const db=await Promise.race([claude.use('db'),sleep(10000).then(()=>null)]);if(db)DB=db;}}catch(e){DB=null;}
   try{
-    if(DB){const s=await DB.doc('review/main').get();const d=s&&(typeof s.data==='function'?s.data():s.data||s);if(d&&d.json)ST=JSON.parse(d.json);}
-    else{const j=localStorage.getItem(STORE_KEY);if(j)ST=JSON.parse(j);}
+    if(DB){const r=await pull();if(r)ST=r;}
+    else{const j=localStorage.getItem(STORE_KEY);if(j)ST=migrate(JSON.parse(j));}
   }catch(e){console.warn('불러오기 실패',e);}
-  ST.screens=ST.screens||{};ST.notes=ST.notes||[];
+  ST=migrate(ST);
+  /* Claude가 고친 의견 표시 (fixes.json): 처리 안 한 의견에 'vNNN에서 고쳤어요 · 확인' 붙임 */
+  try{const fx=await (await fetch('fixes.json',{cache:'no-store'})).json();let ch=0;
+    (fx||[]).forEach(f=>{const n=ST.notes.find(x=>x.id===f.id);if(!n||n.done)return;if(n.fix&&n.fix.ver===f.ver)return;if((n.again||[]).some(a=>a.ver===f.ver))return;n.fix={ver:f.ver,msg:f.msg||'',at:localIso()};touch(n);ch++;});
+    if(ch)storeSave();}catch(e){}
 }
 let saving=Promise.resolve();
 function storeSave(){
-  const json=JSON.stringify(ST);
   saving=saving.then(async()=>{
-    try{if(DB)await DB.doc('review/main').set({json,updated:new Date().toISOString()});else localStorage.setItem(STORE_KEY,json);}
-    catch(e){console.warn(e);toast('저장하지 못했어요: '+(e.message||e));}
+    try{
+      if(DB){const r=await pull();if(r)ST=mergeSt(r,ST);await DB.doc('review/main').set({json:JSON.stringify(ST),updated:new Date().toISOString()});}
+      else localStorage.setItem(STORE_KEY,JSON.stringify(ST));
+    }catch(e){console.warn(e);toast('저장하지 못했어요: '+(e.message||e));}
   });
   return saving;
 }
+async function refreshFromStore(){try{const r=await pull();if(r){ST=mergeSt(r,ST);COLS.forEach(paintCol);renderPanel();}}catch(e){}}
 function scr(sid){return ST.screens[sid]||(ST.screens[sid]={design:'미검토',func:'미검토'});}
+/* 적용 범위: 한 의견을 여러 화면에 */
+const SCOPEN={menu:'이 메뉴 모든 유형',type:'네 메뉴 (이 유형)',all:'네 메뉴 · 모든 유형'};
+function scopeOf(sid,k){const p=sid.split('.');if(p.length<3||p[2]==='all')return sid;if(k==='menu')return `${p[0]}.${p[1]}.*`;if(k==='type')return `*.${p[1]}.${p[2]}`;if(k==='all')return `*.${p[1]}.*`;return sid;}
+function scopeName(sc){const p=String(sc||'').split('.');if(p[0]==='*'&&p[2]==='*')return SCOPEN.all;if(p[0]==='*')return SCOPEN.type;if(p[2]==='*')return SCOPEN.menu;return '';}
+function hits(n,sid){const a=String(n.scope||n.sid).split('.'),b=sid.split('.');if(a.length!==b.length)return n.sid===sid;return a.every((x,i)=>x==='*'||x===b[i]);}
+const notesOf=sid=>ST.notes.filter(n=>hits(n,sid));
 
 /* ---------- 앱 파일 읽기 ---------- */
 async function loadApp(){
@@ -282,13 +328,13 @@ async function openScreen(c){
   const blk=menu==='free'?'free':'morning';
   if(win==='add'){if(menu==='rt'||menu==='free')w.rwOpen(blk);else w.swOpen(menu);await sleep(400);return '+ 버튼과 같은 함수 ('+(menu==='rt'||menu==='free'?`rwOpen('${blk}')`:`swOpen('${menu}')`)+')';}
   const t=typeByKey(c.type),name=itemName(menu,t);
-  if(win==='addDetail'){
+  if(win==='form'&&c.mode==='add'){
     w.__lgDirect=1;try{if(menu==='rt'||menu==='free')w.openRoutineModal(null,blk);else if(menu==='ql')w.openOneOffRecordEditor();else w.openDailyCareItemEditor();}finally{w.__lgDirect=0;}
-    await sleep(250);w.rmPick(t[0]);await sleep(60);if(t[1])w.rmSub(t[1]);await sleep(150);return '자세히 쓰기 새 항목 + 기록 유형 고름';
+    await sleep(250);w.rmPick(t[0]);await sleep(60);if(t[1])w.rmSub(t[1]);await sleep(150);return '추가 모드: 새 항목 + 기록 유형 고름 (편집과 같은 창, 아래 버튼만 다름)';
   }
   const id=findId(w,menu,name);if(!id)throw new Error('테스트 항목 "'+name+'"을 찾지 못했어요');
   if(win==='itemMenu'){if(menu==='rt')w.lgRoutineMenu(id);else if(menu==='free')w.ftItemMenu(id);else if(menu==='ql')w.qlItemMenu(id);else w.dcMoreMenu(id);await sleep(400);return '··· 버튼과 같은 함수';}
-  if(win==='edit'){w.__lgDirect=1;try{if(menu==='rt'||menu==='free')w.openRoutineModal(id);else if(menu==='ql')w.openOneOffRecordEditor(id);else w.openDailyCareItemEditor(id);}finally{w.__lgDirect=0;}await sleep(400);return '항목 편집 (기존 항목 "'+name+'")';}
+  if(win==='form'){w.__lgDirect=1;try{if(menu==='rt'||menu==='free')w.openRoutineModal(id);else if(menu==='ql')w.openOneOffRecordEditor(id);else w.openDailyCareItemEditor(id);}finally{w.__lgDirect=0;}await sleep(400);return '편집 모드: 기존 항목 "'+name+'" (추가와 같은 창, 아래 버튼만 다름)';}
   if(!R.tap(menu,name))throw new Error('"'+name+'" 카드를 찾지 못했어요');
   await sleep(550);
   if(win==='record')return R.top()?'카드 실제 클릭':'카드 실제 클릭 → 창 없이 바로 기록됨';
@@ -307,13 +353,14 @@ function buildCols(){
   const win=UI.win;let defs=[];
   if(win==='main')defs=MAINS.map(([k,l])=>({win,key:k,label:l,menu:'main',sid:'main.'+k,sub:'앱 화면'}));
   else if(win==='special')defs=SPECIAL.map(([k,l,m])=>({win,key:k,label:l,menu:m,sid:'special.'+k,sub:'특수 항목'}));
-  else{const wd=WINS.find(x=>x[0]===win);defs=MENUS.map(([m,l])=>{const tk=wd[2]?UI.type:'all';return {win,menu:m,label:l,type:wd[2]?UI.type:null,sid:`${m}.${win}.${tk}`,sub:wd[1]+(wd[2]?' · '+typeByKey(UI.type)[2]:'')};});}
+  else{const wd=WINS.find(x=>x[0]===win);defs=MENUS.map(([m,l])=>{const tk=wd[2]?UI.type:'all';return {win,menu:m,label:l,mode:win==='form'?UI.formMode:null,type:wd[2]?UI.type:null,sid:`${m}.${win}.${tk}`,sub:wd[1]+(wd[2]?' · '+typeByKey(UI.type)[2]:'')};});}
+  $('modeGrp').classList.toggle('hide',win!=='form');
   $('typeGrp').style.opacity=(WINS.find(x=>x[0]===win)||[])[2]?1:.35;$('selType').disabled=!(WINS.find(x=>x[0]===win)||[])[2];
   const box=$('cols');box.innerHTML='';box.style.zoom=UI.z;COLS=[];
   defs.forEach(def=>{
     const c=Object.assign({},def);const el=document.createElement('section');el.className='col';c.el=el;
     const ok=def.type?supported(win,def.menu,def.type):true;
-    el.innerHTML=`<div class="colHead"><b>${esc(def.label)}</b><span class="chip" data-st="d"></span><span class="chip" data-st="f"></span><span class="chip chg hide" data-chg>승인 후 바뀜</span><span class="sid" style="flex-basis:100%">${esc(def.sid)}</span></div>
+    el.innerHTML=`<div class="colHead"><b>${esc(def.label)}</b><span class="chip" data-st="d"></span><span class="chip" data-st="f"></span><span class="chip chg hide" data-chg>승인 후 바뀜</span><span class="chip fx hide" data-fx></span><span class="sid" style="flex-basis:100%">${esc(def.sid)}</span></div>
       <div class="frameBox" style="width:${UI.w}px;height:780px">${ok?'':`<div class="na" style="height:100%">해당 없음<br><small>${esc(def.label)}에는 이 기록 유형이 없어요</small></div>`}</div>
       <div class="colFoot"><div class="note" data-note>${ok?'여는 중…':'지원하지 않는 조합'}</div>
       <div class="row"><button class="btn sm pri" data-act="note"${ok?'':' disabled'}>의견</button><button class="btn sm" data-act="reload"${ok?'':' disabled'}>다시 열기</button><span class="note" data-cnt></span></div>
@@ -331,9 +378,11 @@ function paintCol(c){
   const d=el.querySelector('[data-st=d]'),f=el.querySelector('[data-st=f]');
   d.textContent='디자인 '+s.design;d.className='chip '+(SCLS[s.design]||'');
   f.textContent='기능 '+s.func;f.className='chip '+(SCLS[s.func]||'');
-  const n=ST.notes.filter(x=>x.sid===c.sid&&!x.done).length;el.querySelector('[data-cnt]').textContent=n?`열린 의견 ${n}`:'';
-  const chg=el.querySelector('[data-chg]');chg.classList.toggle('hide',!(s.approvedFp&&c.fp&&s.approvedFp.join('\n')!==c.fp.join('\n')));
+  const mine=notesOf(c.sid),n=mine.filter(x=>!x.done).length,fx=mine.filter(x=>x.fix&&!x.done).length;el.querySelector('[data-cnt]').textContent=n?`열린 의견 ${n}`:'';
+  const fe=el.querySelector('[data-fx]');fe.textContent=`확인할 것 ${fx}`;fe.classList.toggle('hide',!fx);
+  const ap=approvedFpOf(c,s),chg=el.querySelector('[data-chg]');chg.classList.toggle('hide',!(ap&&c.fp&&ap.join('\n')!==c.fp.join('\n')));
 }
+function approvedFpOf(c,s){return c.mode==='add'?s.approvedFpAdd:s.approvedFp;}
 async function loadAll(){for(const c of COLS){if(c.ok)await loadCol(c);}}
 function loadCol(c){
   return new Promise(res=>{
@@ -363,28 +412,36 @@ function renderPanel(){
   $('pTitle').textContent=c.label+' · '+((WINS.find(x=>x[0]===c.win)||[])[1]||'');
   $('pMeta').innerHTML=`화면 ID <b>${esc(m.sid)}</b><br>메뉴 ${esc(m.menu)} · 창 ${esc(m.win)}<br>기록 유형 ${esc(m.type)} · 앱 ${esc(m.ver)}`;
   $('stDesign').value=s.design;$('stFunc').value=s.func;
-  $('fpNote').textContent=s.approvedFp?(c.fp&&s.approvedFp.join('\n')!==c.fp.join('\n')?'⚠ 최종 승인 때와 화면 구성이 달라요 ('+s.approvedVer+' 승인)':'최종 승인 기준과 같은 구성이에요 ('+s.approvedVer+' 승인)'):'';
+  const ap=approvedFpOf(c,s),av=c.mode==='add'?s.approvedVerAdd:s.approvedVer;
+  $('fpNote').textContent=ap?(c.fp&&ap.join('\n')!==c.fp.join('\n')?'⚠ 최종 승인 때와 화면 구성이 달라요 ('+av+' 승인)':'최종 승인 기준과 같은 구성이에요 ('+av+' 승인)'):'';
+  $('scopeField').classList.toggle('hide',c.sid.split('.').length<3||c.sid.endsWith('.all'));
   $('nPicked').classList.toggle('hide',!PICK);$('nPicked').textContent=PICK?PICK.path+(PICK.text?'  「'+PICK.text+'」':''):'';$('btnUnpick').classList.toggle('hide',!PICK);
   const prev=ST.notes.slice().reverse();
   $('nLink').innerHTML='<option value="">연결 안 함</option>'+prev.slice(0,60).map(n=>`<option value="${n.id}">${esc(n.sid)} · ${esc(n.text.slice(0,30))}</option>`).join('');
-  const mine=ST.notes.filter(n=>n.sid===c.sid).slice().reverse();
+  const mine=notesOf(c.sid).slice().sort((p,q)=>(!!p.done-!!q.done)||(!!q.fix-!!p.fix)||String(q.at).localeCompare(String(p.at)));
   $('nList').innerHTML=mine.length?mine.map(noteHtml).join(''):'<div class="note">이 화면에 남긴 의견이 없어요.</div>';
-  $('nList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const n=ST.notes.find(x=>x.id===b.dataset.done);n.done=!n.done;storeSave();renderPanel();paintCol(c);});
-  $('nList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 지워요';return;}ST.notes=ST.notes.filter(x=>x.id!==b.dataset.del);storeSave();renderPanel();paintCol(c);});
+  const upd=(id,f)=>{const n=ST.notes.find(x=>x.id===id);if(!n)return;f(n);touch(n);storeSave();renderPanel();COLS.forEach(paintCol);};
+  $('nList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>upd(b.dataset.done,n=>{n.done=!n.done;}));
+  $('nList').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>upd(b.dataset.ok,n=>{n.done=true;n.fix.okAt=localIso();}));
+  $('nList').querySelectorAll('[data-again]').forEach(b=>b.onclick=()=>upd(b.dataset.again,n=>{n.again=(n.again||[]).concat([{ver:n.fix.ver,at:localIso()}]);n.fix=null;n.done=false;}));
+  $('nList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 지워요';return;}ST.del[b.dataset.del]=now();ST.notes=ST.notes.filter(x=>x.id!==b.dataset.del);storeSave();renderPanel();COLS.forEach(paintCol);});
 }
 const KINDN={design:'디자인',func:'기능',etc:'기타'};
 function noteHtml(n){const ln=n.link&&ST.notes.find(x=>x.id===n.link);
-  return `<div class="n${n.done?' done':''}"><div class="h"><span class="chip">${KINDN[n.kind]||n.kind}</span><span>${esc(n.at.slice(0,16).replace('T',' '))} · ${esc(n.ver)}</span><span style="margin-left:auto"></span><button class="btn sm" data-done="${n.id}">${n.done?'다시 열기':'처리함'}</button><button class="btn sm" data-del="${n.id}">지우기</button></div><pre>${esc(n.text)}</pre>${n.el?`<div class="el">${esc(n.el.path)}${n.el.text?' 「'+esc(n.el.text)+'」':''}</div>`:''}${ln?`<div class="note">↳ 연결: ${esc(ln.sid)} · ${esc(ln.text.slice(0,40))}</div>`:''}</div>`;}
+  const sn=scopeName(n.scope),fx=n.fix&&!n.done;
+  return `<div class="n${n.done?' done':''}${fx?' fix':''}"><div class="h"><span class="chip">${KINDN[n.kind]||n.kind}</span>${sn?`<span class="chip sc">${esc(sn)}</span>`:''}<span>${esc(String(n.at).slice(0,16).replace('T',' '))} · ${esc(n.ver)}</span><span style="margin-left:auto"></span>${fx?'':`<button class="btn sm" data-done="${n.id}">${n.done?'다시 열기':'처리함'}</button>`}<button class="btn sm" data-del="${n.id}">지우기</button></div><pre>${esc(n.text)}</pre>${n.el?`<div class="el">${esc(n.el.path)}${n.el.text?' 「'+esc(n.el.text)+'」':''}</div>`:''}${ln?`<div class="note">↳ 연결: ${esc(ln.sid)} · ${esc(ln.text.slice(0,40))}</div>`:''}${n.autoDone?`<div class="note">${esc(n.autoDone)}</div>`:''}${n.sid!==CUR?.sid&&!sn?`<div class="note">처음 남긴 화면: ${esc(n.origSid||n.sid)}</div>`:''}
+    ${fx?`<div class="fixbar"><span class="chip fx">${esc(n.fix.ver)}에서 고쳤어요</span>${n.fix.msg?`<span>${esc(n.fix.msg)}</span>`:''}<span style="margin-left:auto"></span><button class="btn sm pri" data-ok="${n.id}">확인 완료</button><button class="btn sm" data-again="${n.id}">아직이에요</button></div>`:''}</div>`;}
 function saveNote(){
   const c=CUR;if(!c)return;const text=$('nText').value.trim();if(!text){toast('의견을 적어 주세요');return;}
   const m=metaOf(c);
-  ST.notes.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),sid:m.sid,menu:m.menu,win:m.win,type:m.type,ver:m.ver,at:localIso(),kind:UI.kind,text,el:PICK,link:$('nLink').value||null,done:false});
-  const s=scr(c.sid);if(s.design==='미검토'&&UI.kind==='design')s.design='수정 필요';if(s.func==='미검토'&&UI.kind==='func')s.func='수정 필요';
-  $('nText').value='';PICK=null;storeSave();renderPanel();paintCol(c);toast('의견을 저장했어요');
+  const scope=scopeOf(m.sid,UI.scope);
+  ST.notes.push(touch({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),sid:m.sid,scope,menu:m.menu,win:m.win,type:m.type,ver:m.ver,at:localIso(),kind:UI.kind,text,el:PICK,link:$('nLink').value||null,done:false}));
+  const s=scr(c.sid);if(s.design==='미검토'&&UI.kind==='design')s.design='수정 필요';if(s.func==='미검토'&&UI.kind==='func')s.func='수정 필요';touch(s);
+  $('nText').value='';PICK=null;storeSave();renderPanel();COLS.forEach(paintCol);toast(scope===m.sid?'의견을 저장했어요':'의견을 저장했어요 · '+scopeName(scope)+'에 함께 보여요');
 }
 function setState(which,v){
-  const c=CUR;if(!c)return;const s=scr(c.sid);s[which]=v;
-  if(which==='design'&&v==='최종 승인'){s.approvedFp=c.fp||[];s.approvedVer=VER;s.approvedAt=localIso();toast('지금 화면 구성을 변경 방지 기준으로 저장했어요');}
+  const c=CUR;if(!c)return;const s=scr(c.sid);s[which]=v;touch(s);
+  if(which==='design'&&v==='최종 승인'){if(c.mode==='add'){s.approvedFpAdd=c.fp||[];s.approvedVerAdd=VER;}else{s.approvedFp=c.fp||[];s.approvedVer=VER;s.approvedAt=localIso();}toast('지금 화면 구성을 변경 방지 기준으로 저장했어요');}
   storeSave();paintCol(c);renderPanel();
 }
 /* 화면에서 요소 고르기 */
@@ -402,17 +459,18 @@ function stopPick(){if(picking){picking();picking=null;}}
 
 /* ---------- 의견 모아보기 · 내보내기 ---------- */
 function renderAll(){
-  const fs=$('fState').value,open=$('fOpen').checked;
-  const sids=[...new Set([...Object.keys(ST.screens),...ST.notes.map(n=>n.sid)])].sort();
-  const rows=sids.filter(sid=>{const s=scr(sid);if(fs&&s.design!==fs&&s.func!==fs)return false;return true;});
+  const fs=$('fState').value,open=$('fOpen').checked,fix=$('fFix').checked;
+  const keep=n=>(!open||!n.done)&&(!fix||(n.fix&&!n.done));
+  const sids=[...new Set([...Object.keys(ST.screens),...ST.notes.map(n=>n.scope||n.sid)])].sort();
+  const rows=sids.filter(sid=>{if(sid.includes('*'))return !fs&&ST.notes.some(n=>(n.scope||n.sid)===sid&&keep(n));const s=scr(sid);if(fs&&s.design!==fs&&s.func!==fs)return false;if(fix&&!ST.notes.some(n=>(n.scope||n.sid)===sid&&keep(n)))return false;return true;});
   $('storeNote').textContent=(DB?'저장 위치: 이 검수센터(계정에 저장 · Claude가 읽을 수 있음)':'저장 위치: 이 브라우저 (다른 기기와 공유하려면 파일로 내보내기)')+` · 화면 ${sids.length}개 · 의견 ${ST.notes.length}개`;
-  $('allBody').innerHTML=`<table><thead><tr><th>화면 ID</th><th>디자인</th><th>기능</th><th>의견</th></tr></thead><tbody>${rows.map(sid=>{const s=scr(sid);const ns=ST.notes.filter(n=>n.sid===sid&&(!open||!n.done));
-    return `<tr><td class="sid">${esc(sid)}</td><td><span class="chip ${SCLS[s.design]||''}">${esc(s.design)}</span></td><td><span class="chip ${SCLS[s.func]||''}">${esc(s.func)}</span></td><td>${ns.map(n=>`<div>• [${KINDN[n.kind]||''}] ${esc(n.text)}${n.el?` <span class="note">(${esc(n.el.text||n.el.path)})</span>`:''}</div>`).join('')}</td></tr>`;}).join('')}</tbody></table>`;
+  $('allBody').innerHTML=`<table><thead><tr><th>화면 ID</th><th>디자인</th><th>기능</th><th>의견</th></tr></thead><tbody>${rows.map(sid=>{const star=sid.includes('*'),s=star?null:scr(sid);const ns=ST.notes.filter(n=>(n.scope||n.sid)===sid&&keep(n));
+    return `<tr><td class="sid">${esc(sid)}${star?`<br><span class="chip sc">${esc(scopeName(sid))}</span>`:''}</td><td>${s?`<span class="chip ${SCLS[s.design]||''}">${esc(s.design)}</span>`:'-'}</td><td>${s?`<span class="chip ${SCLS[s.func]||''}">${esc(s.func)}</span>`:'-'}</td><td>${ns.map(n=>`<div>• [${KINDN[n.kind]||''}] ${esc(n.text)}${n.el?` <span class="note">(${esc(n.el.text||n.el.path)})</span>`:''}${n.fix&&!n.done?` <span class="chip fx">${esc(n.fix.ver)} 고침 · 확인</span>`:''}</div>`).join('')}</td></tr>`;}).join('')}</tbody></table>`;
 }
 function toMarkdown(){
-  const open=ST.notes.filter(n=>!n.done);const by={};open.forEach(n=>(by[n.sid]=by[n.sid]||[]).push(n));
+  const open=ST.notes.filter(n=>!n.done&&!n.fix);const by={};open.forEach(n=>{const k=n.scope||n.sid;(by[k]=by[k]||[]).push(n);});
   let md=`# 로그온리 검수 수정 요청 (${localIso().slice(0,10)}, 앱 ${VER})\n`;
-  Object.keys(by).sort().forEach(sid=>{const s=scr(sid),f=by[sid][0];md+=`\n## ${sid}\n- 메뉴: ${f.menu} · 창: ${f.win} · 기록 유형: ${f.type}\n- 상태: 디자인 ${s.design} / 기능 ${s.func}\n`;
+  Object.keys(by).sort().forEach(sid=>{const f=by[sid][0];if(sid.includes('*'))md+=`\n## ${sid} (${scopeName(sid)})\n`;else{const s=scr(sid);md+=`\n## ${sid}\n- 메뉴: ${f.menu} · 창: ${f.win} · 기록 유형: ${f.type}\n- 상태: 디자인 ${s.design} / 기능 ${s.func}\n`;}
     by[sid].forEach(n=>{md+=`- [${KINDN[n.kind]}] ${n.text.replace(/\n/g,' ')}${n.el?` (요소: ${n.el.text?'「'+n.el.text+'」 ':''}\`${n.el.path}\`)`:''}${n.link?` (연결: ${n.link})`:''} — ${n.ver}, ${n.at.slice(0,10)} [${n.id}]\n`;});});
   return md;
 }
@@ -423,7 +481,7 @@ async function copyOut(text,what){
 }
 function exportJson(){const b=new Blob([JSON.stringify(ST,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='logonly-review-'+localIso().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
 async function importJson(f){try{const j=JSON.parse(await f.text());if(!j||!j.screens||!Array.isArray(j.notes))throw new Error('검수센터 파일이 아니에요');
-  Object.assign(ST.screens,j.screens);const have=new Set(ST.notes.map(n=>n.id));j.notes.forEach(n=>{if(!have.has(n.id))ST.notes.push(n);});
+  ST=mergeSt(ST,migrate(j));
   await storeSave();renderAll();COLS.forEach(paintCol);toast(`의견 ${j.notes.length}개를 합쳐 불러왔어요`);}catch(e){toast('불러오지 못했어요: '+e.message);}}
 
 /* ---------- 시작 ---------- */
@@ -435,12 +493,13 @@ async function main(){
   $('selWin').onchange=e=>{UI.win=e.target.value;buildCols();};
   $('selType').onchange=e=>{UI.type=e.target.value;buildCols();};
   seg('segTheme','theme',buildCols);seg('segFont','font',buildCols);seg('segW','w',buildCols);seg('segZ','z',()=>{$('cols').style.zoom=UI.z;});
-  seg('segKind','kind');
+  seg('segKind','kind');seg('segScope','scope');seg('segMode','formMode',buildCols);
   $('btnReset').onclick=()=>{toast('테스트 데이터를 처음 상태로 되돌려 다시 열어요');buildCols();};
   $('btnPanel').onclick=()=>$('panel').classList.toggle('hide');
   $('btnAll').onclick=()=>{renderAll();$('mAll').classList.remove('hide');};
   $('btnClose').onclick=()=>$('mAll').classList.add('hide');
-  $('fState').onchange=renderAll;$('fOpen').onchange=renderAll;
+  $('fState').onchange=renderAll;$('fOpen').onchange=renderAll;$('fFix').onchange=renderAll;
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshFromStore();});window.addEventListener('focus',refreshFromStore);
   $('btnMd').onclick=()=>copyOut(toMarkdown(),'수정 요청');
   $('btnJson').onclick=()=>copyOut(JSON.stringify(ST,null,1),'검수 기록 JSON');
   if(window.claude)$('btnExport').classList.add('hide');

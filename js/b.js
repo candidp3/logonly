@@ -320,7 +320,7 @@ const RW_PRESETS=[
 ];
 const RW_FREE_PRESETS=[
   {name:'독서',ic:'book',type:'time',target:30},{name:'산책',ic:'shoe',type:'time',target:30},{name:'운동',ic:'dumbbell',type:'check'},{name:'음악 듣기',ic:'music',type:'check'},
-  {name:'그림 그리기',ic:'palette',type:'time',target:30},{name:'게임',ic:'gamepad',type:'time'},{name:'영화·드라마',ic:'cinema',type:'check'},{name:'자전거',ic:'bike',type:'time',target:30},{name:'그냥 쉬기',ic:'cloud',type:'check'}
+  {name:'그림 그리기',ic:'palette',type:'time',target:30},{name:'게임',ic:'gamepad',type:'time'},{name:'영화·드라마',ic:'cinema',type:'free'},{name:'자전거',ic:'bike',type:'time',target:30},{name:'그냥 쉬기',ic:'cloud',type:'check'}
 ];
 const RW_ICON_WORDS=[ /* 1204-32: 이름 → 아이콘 (구체적인 말부터 확인. 예: '산책'이 '책'보다 먼저) */
   [/수영|아쿠아/,'swim'],[/프리다이빙|다이빙|스태틱|숨\s*참/,'divemask'],[/등산|하이킹|트레킹|클라이밍|암벽/,'mountain'],[/테니스/,'tennis'],[/배드민턴/,'badminton'],[/농구/,'basketball'],[/복싱|권투|킥복싱|주짓수/,'boxing'],[/골프/,'golf'],[/줄넘기/,'jumprope'],
@@ -367,7 +367,8 @@ function rwNext(){
 function rwPick(i){
   const list=rw.isFree?RW_FREE_PRESETS:RW_PRESETS,p=list[i];if(!p)return;
   Object.assign(rw,{name:p.name,ic:p.ic,type:p.type,target:p.target||'',unit:'',fromPreset:true});
-  rw.step=1;rwRender(); /* 1209 A2: 프리타임도 고른 항목에 맞는 구분·세부를 보여 줌 */
+  if(rw.isFree){rwSave();return;} /* 1211: 프리타임 캡슐은 구분·세부 없이 바로 추가 → 취미 고르기 */
+  rw.step=1;rwRender();
 }
 function rwQuick(){ /* 이름만 쓰고 바로 추가: 체크 · 매일 */
   const v=(document.getElementById('rwName')?.value||'').trim();if(!v){document.getElementById('rwName')?.focus();return;}
@@ -453,7 +454,9 @@ function swNext(){
   if(sw.step>=st.length-1){const k=sw.kind,d={...sw.d};swClose();Promise.resolve(def.save(d)).catch(e=>console.warn(e));return;}
   sw.step++;swRender();
 }
-function swPreset(i){const def=SW_DEFS[sw.kind];const p=def.presets()[i];if(!p)return;Object.assign(sw.d,p,{preset:true});if(def.afterPreset){sw.step=def.afterPreset(sw.d);}else sw.step++;swRender();}
+function swPreset(i){const def=SW_DEFS[sw.kind];const p=def.presets()[i];if(!p)return;Object.assign(sw.d,p,{preset:true});
+  if(sw.kind==='ql'){const d={...sw.d};swClose();Promise.resolve(def.save(d)).catch(e=>console.warn(e));return;} /* 1211: 퀵로그 캡슐은 바로 추가 */
+  if(def.afterPreset){sw.step=def.afterPreset(sw.d);}else sw.step++;swRender();}
 function swDetail(){const def=SW_DEFS[sw.kind],d={...sw.d,__detail:1};const n=document.getElementById('swName');if(n)d.name=n.value.trim();swClose();def.detail(d);}
 function swNameStep(o){
   return {check:d=>{const v=(document.getElementById('swName')?.value||'').trim();if(!v){document.getElementById('swName')?.focus();return false;}d.name=v;if(!d.ic||!d.preset)d.ic=swIco(v,o.icon);return true;},

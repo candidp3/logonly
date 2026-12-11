@@ -1737,12 +1737,14 @@
     if(md==='num.once'){if(u)u.placeholder='예: kg';if(t)t.placeholder='예: 50';}
     else if(md==='num.add'){if(u)u.placeholder='예: ml';if(t)t.placeholder='예: 2000';}
     const sl=$('dailyCareDurationStartLabel'),el=$('dailyCareDurationEndLabel');if(sl)sl.placeholder='예: 취침';if(el)el.placeholder='예: 기상';
+    /* 1211: 시작·종료 이름에 미리 채워진 기본값('시작'·'종료')은 비워서 예시만 보이게 (저장하면 비운 칸은 지금처럼 '시작'·'종료'로 저장) */
+    if(m.dataset.lgRgClr!==($('dailyCareEditId')?.value||'new')){m.dataset.lgRgClr=$('dailyCareEditId')?.value||'new';if(sl&&sl.value==='시작')sl.value='';if(el&&el.value==='종료')el.value='';}
     /* C3 메모: 식사 기록에 넣기 + 짧은 이름 */
     const box=$('rmBoxDc');
     if(box&&!$('dcMealBox')){
       const lb=document.createElement('label');lb.id='dcMealBox';lb.className='dailyCareFormWide edChk';lb.innerHTML='<input id="dcAsMeal" type="checkbox">식사 기록에 넣기';
       const row=calRow('dcCalRow','dcCalLabel');
-      const after=$('dailyCareColorField')||box;after.parentNode.insertBefore(row,after);row.before(lb);
+      box.after(lb);lb.after(row); /* 1211: 구분 선택 바로 아래 (퀵로그와 같은 자리) */
       $('dcAsMeal').addEventListener('change',dcFix);
       const id=$('dailyCareEditId')?.value||'';let on=false;
       if(id){const q=loadOneOffDefinitions().find(x=>x.id==='dm_'+id);on=!!(q&&q.asMeal!==false&&(loadDailyCareDefinitions().find(x=>x.id===id)||{}).special==='memo');}
@@ -1751,7 +1753,7 @@
     const memo=md==='memo';$('dcMealBox')?.classList.toggle('hide',!memo);$('dcCalRow')?.classList.toggle('hide',!(memo&&$('dcAsMeal')?.checked));
   }
   ['openDailyCareItemEditor','updateDailyCareEditorFields'].forEach(fn=>{try{lgWrapAny(fn,f=>function(){
-    if(fn==='openDailyCareItemEditor'){$('dcMealBox')?.remove();$('dcCalRow')?.remove();}
+    if(fn==='openDailyCareItemEditor'){$('dcMealBox')?.remove();$('dcCalRow')?.remove();const mm=$('dailyCareItemModal');if(mm)delete mm.dataset.lgRgClr;}
     const r=f.apply(this,arguments);setTimeout(dcFix,150);setTimeout(dcFix,300);return r;});}catch(e){}});
   document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#rmBoxDc'))setTimeout(dcFix,120);},true);
   try{lgWrapAny('saveDailyCareItemEditor',f=>function(){

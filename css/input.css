@@ -483,3 +483,11 @@ html #oneOffLogModal.lifeModal.lgMemoMode{align-items:center!important;padding:1
 #oneOffMealBox[hidden]{display:none!important}
 .lgCalRow.hide,#dcMealBox.hide{display:none!important}
 .lgCalRow label{display:flex!important;flex-direction:column;gap:5px}
+/* 1211: 추천 캡슐 양쪽 맞춤 (네 메뉴 마법사 공통) */
+.rwChips .rwChip{flex:1 1 auto;justify-content:center}
+/* 1211: 데일리케어 편집창 칸 이름·입력 글꼴을 일상 루틴 편집창과 같게 (13px 600 / 입력 400) */
+#dailyCareItemModal label:not(.edChk):not(#dailyCareColorField),#dailyCareItemModal label:not(.edChk):not(#dailyCareColorField)>.lgLabT{font-size:13px!important;font-weight:600!important;color:var(--rc-tx2)!important}
+#dailyCareItemModal label input:not([type=checkbox]):not([type=radio]),#dailyCareItemModal label select{font-weight:400!important}
+/* 1211: '캘린더에 보일 짧은 이름' 왼쪽 맞춤 */
+.lgCalRow,.lgCalRow label,.lgCalRow .lgLabT{text-align:left!important;align-items:stretch!important;justify-content:flex-start!important}
+.lgCalRow .lgLabT{align-self:flex-start}
