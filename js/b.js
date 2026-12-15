@@ -491,11 +491,13 @@ const SW_DEFS={
         {id:'duration',ic:'bed',name:'구간 기록',desc:'시작과 끝을 눌러 시간을 재요',ex:'낮잠 40분'}],
         check:d=>{if(!d.type)d.type='cumulative';return true;}}),
       {render:d=>{const t=d.type||'cumulative';
+        /* 1215: 항목 편집창과 같은 칸 모양 (칸 이름 위, 넓은 입력칸, 단위는 칸 안 오른쪽) */
+        const u=swEsc(d.unit||''),fld=(lab,opt,key,ph,unit,wide)=>`<label class="swF${wide?' swW':''}"><span class="swL">${lab}${opt?' <span class="fieldHint lgOptHint">선택</span>':''}</span><span class="swIU"><input class="swI" type="number" inputmode="decimal" min="0" step="any" value="${swEsc(d[key])}" placeholder="${ph}" oninput="sw.d['${key}']=this.value"><span class="swU">${unit}</span></span></label>`;
         const body=t==='duration'
-          ?`<div class="obGroup">하루 목표 (선택)</div>${swInline('목표','target','없음','분')}<p class="obSub" style="margin-top:14px">TODAY 카드에서 시작·끝을 누르면 시간이 기록돼요.</p>`
-          :`<div class="obGroup">단위</div>${swInline('','unit',t==='numeric'?'kg':'잔','',false)}
-            <div class="obGroup">하루 목표 (선택)</div>${swInline('목표','target','없음',swEsc(d.unit||''))}
-            ${t==='cumulative'?`<div class="obGroup">한 번 누를 때 더할 양</div>${swInline('','step','1',swEsc(d.unit||''))}`:''}`;
+          ?`<div class="swForm">${fld('목표 시간',1,'target','예: 30','분',1)}</div><p class="swHelp">TODAY 카드에서 시작·끝을 누르면 시간이 기록돼요.</p>`
+          :`<div class="swForm"><label class="swF"><span class="swL">단위 <span class="fieldHint lgOptHint">선택</span></span><span class="swIU"><input class="swI" maxlength="6" value="${u}" placeholder="예: ${t==='numeric'?'kg':'ml'}" oninput="sw.d.unit=this.value;document.querySelectorAll('#swRoot .swU[data-u]').forEach(x=>x.textContent=this.value)"></span></label>
+            ${fld(t==='cumulative'?'하루 목표':'목표',1,'target',t==='cumulative'?'예: 2000':'예: 50','').replace('<span class="swU">','<span class="swU" data-u>').replace('</span></span></label>',u+'</span></span></label>')}
+            ${t==='cumulative'?fld('한 번 누를 때 더할 양',0,'step','예: 1','',1).replace('<span class="swU">','<span class="swU" data-u>').replace('</span></span></label>',u+'</span></span></label>'):''}</div>`;
         return {h:`<h1 class="obTitle">조금만 정해 볼까요?</h1><p class="obSub">${swEsc(d.name)} · 나중에 언제든 바꿀 수 있어요.</p>${body}`,
           f:`<button type="button" class="obBtn" onclick="swNext()">추가하기</button><div class="obNote"><button type="button" class="obLink" onclick="swDetail()">자세히 설정</button></div>`};},
        check:d=>true} /* 1206-4: 데일리케어 단위도 선택 */

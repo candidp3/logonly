@@ -595,7 +595,14 @@
     /* 일상루틴 메모 기록은 한 항목에 하루 하나: 추가 없음 (태그 기록과 같게). 프리타임은 추가 있음 (1202-14) */
     if(rt&&rt.type==='free'&&rt.block!=='free')[...adds].forEach(b=>{if(/추가/.test(b.textContent)){adds.splice(adds.indexOf(b),1);b.remove();}});
     adds.forEach(b=>{b.className='rasTxt';b.textContent=b.textContent.replace(/\s*›$/,'').replace(/^기록 추가$|^새 기록 추가$/,'추가').trim();r3.appendChild(b);});
-    dels.forEach(b=>{const run=b.onclick;b.className='rasTxt rasRed';b.textContent='기록 삭제';b.onclick=()=>{closeRoutineActionSheet();askDel(()=>run&&run.call(b));};r3.appendChild(b);});
+    dels.forEach(b=>{const run=b.onclick;b.className='rasTxt rasRed';b.textContent='기록 삭제';b.onclick=()=>{closeRoutineActionSheet();
+      /* 기록이 여러 개면 지울 기록을 고름 (1215) */
+      if(ents.length>1&&rt&&typeof lgDelPick==='function'){lgDelPick(rt.name,ents.map(x=>x.t||x.e),idx=>{
+        if(idx.length>=ents.length){window.__noAsk=true;try{run&&run.call(b);}finally{window.__noAsk=false;}return;}
+        const all=loadLifeLogs(),k=lifeLogKey(),log=(all[k]||[]).find(x=>x&&x.routineId===rt.id);if(!log)return;
+        const rem=freeLogEntries(log).filter((e,j)=>!idx.includes(j));log.memo=rem[0]||'';if(rem.length>1)log.extra=rem.slice(1);else delete log.extra;
+        saveLifeLogs(all);try{ltSync([k]);}catch(e){}try{render();}catch(e){}});return;}
+      askDel(()=>run&&run.call(b));};r3.appendChild(b);});
     if(r3.children.length)box.appendChild(r3);
     const c=document.createElement('button');c.type='button';c.className='rasTxt rasClose';c.textContent='닫기';c.onclick=()=>closeRoutineActionSheet();
     const r4=document.createElement('div');r4.className='rasL4';r4.appendChild(c);box.appendChild(r4);
@@ -1091,9 +1098,9 @@
   const $=id=>document.getElementById(id);
   let BY=0,REPLAY=null;
   const by=fn=>{BY++;try{return fn();}finally{setTimeout(()=>{BY=Math.max(0,BY-1);},350);}};
-  window.lgReBypass=by;window.lgReSheet=(t,i,d,x)=>sheet(t,i,d,x);
+  window.lgReBypass=by;window.lgReSheet=(t,i,d,x,s)=>sheet(t,i,d,x,s);
   const PEN='<span class="rasSumTx"></span><span class="rasPen" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></span>';
-  function sheet(title,items,del,extras){
+  function sheet(title,items,del,extras,delSome){
     const rp=REPLAY;
     showRoutineActionSheet(title,[{label:'닫기',run:()=>{}}],{summary:''});
     const card=document.querySelector('#routineActionSheet .routineActionCard'),box=$('routineActionButtons');if(!box)return;
@@ -1105,7 +1112,7 @@
     const r3=document.createElement('div');r3.className='rasL3';
     (extras||[]).forEach(x=>{const b=document.createElement('button');b.type='button';b.className='rasTxt';b.textContent=x.label;b.onclick=()=>{closeRoutineActionSheet();x.run();};r3.appendChild(b);});
     const d=document.createElement('button');d.type='button';d.className='rasTxt rasRed';d.textContent='기록 삭제';
-    d.onclick=()=>{closeRoutineActionSheet();askDel(async()=>{await del();refresh();});};r3.appendChild(d);box.appendChild(r3);
+    d.onclick=()=>{closeRoutineActionSheet();if(items.length>1&&delSome){lgDelPick(title,items.map(x=>x.txt),async idx=>{if(idx.length>=items.length)await del();else await delSome(idx);refresh();});return;}askDel(async()=>{await del();refresh();});};r3.appendChild(d);box.appendChild(r3);
     const r4=document.createElement('div');r4.className='rasL4';const c=document.createElement('button');c.type='button';c.className='rasTxt rasClose';c.textContent='닫기';c.onclick=()=>closeRoutineActionSheet();r4.appendChild(c);box.appendChild(r4);
   }
   function refresh(){try{ltSync([lifeLogKey()]);}catch(e){}['renderCustomDailyCare','renderDailyCareDashboard','renderOneOffQuick','renderOneOffTodayLogs','renderLifeGuide','render'].forEach(n=>{try{if(typeof window[n]==='function')window[n]();}catch(e){}});}
@@ -1356,10 +1363,10 @@
         if(d.asMeal!==false){const ent=snackIdx(k,d);if(ent.length){
           lgReSheet(nm,ent.map(o=>({txt:(String(o.r.text||'').trim()||nm),edit:()=>openSnackRecord(k,o.i)})),async()=>{
             for(const o of ent.slice().sort((a,b)=>b.i-a.i)){try{routineInputContext={mode:'snack',dateKey:k,index:o.i};await deleteSnackRecordFromSheet();}catch(e){}}refresh();},
-            [{label:'추가',run:()=>f.call(this,id)}]);return;}}
+            [{label:'추가',run:()=>f.call(this,id)}],async idx=>{const sel=idx.map(j=>ent[j]).filter(Boolean).sort((a,b)=>b.i-a.i);window.__noAsk=true;try{for(const o of sel){try{routineInputContext={mode:'snack',dateKey:k,index:o.i};await deleteSnackRecordFromSheet();}catch(e){}}}finally{window.__noAsk=false;}});return;}}
         else{const ex=oneOffLogsOn(k,id);if(ex.length){
           lgReSheet(nm,ex.map(o=>({txt:((()=>{try{return oneOffLogText(o.x,d);}catch(e){return String(o.x.memo||'');}})()||nm),edit:()=>openOneOffLog(id,o.i,k)})),()=>{const all=loadOneOffLogs();all[k]=(all[k]||[]).filter(x=>x&&x.defId!==id);if(!all[k].length)delete all[k];saveOneOffLogs(all);refresh();},
-            [{label:'추가',run:()=>openOneOffLog(id,null,k)}]);return;}}
+            [{label:'추가',run:()=>openOneOffLog(id,null,k)}],idx=>{const drop=new Set(idx.map(j=>ex[j]&&ex[j].i));const all=loadOneOffLogs();all[k]=(all[k]||[]).filter((x,i)=>!drop.has(i));if(!all[k].length)delete all[k];saveOneOffLogs(all);});return;}}
       }
       /* 시간(얼마나) */
       if(typeof qkOf==='function'&&qkOf(id)==='time'){
@@ -1450,7 +1457,7 @@
       if(target&&!(hint&&hint.offsetParent&&/목표/.test(hint.textContent))){const g=document.createElement('div');g.className='dailyCareNumericPopupHint lgNumGoal';g.textContent=`목표 ${fmt(target)}${unit}`;const w=inp&&(inp.closest('.dailyCarePopupInputWrap,.routineInputUnitRow')||inp);if(w)w.before(g);}
     }
     sheet.querySelector('.lgMoveRow.lgNumMv')?.remove();
-    if(has){const row=document.createElement('div');row.className='lgMoveRow lgNumMv';row.innerHTML=`<span>${lgMD(k)} 기록</span><button type="button">다른 날로 옮기기</button>`;
+    if(has){const row=document.createElement('div');row.className='lgMoveRow lgNumMv';row.dataset.k=k;row.dataset.id=id;row.innerHTML=`<span>${lgMD(k)} 기록</span><button type="button">다른 날로 옮기기</button>`;
       row.querySelector('button').onclick=async()=>{
         const to=await lgPickDate('어느 날로 옮길까요?',k);if(!to||to===k)return;
         const all=getDailyCareValues(),src=all[k]||{},val=src[id];if(val===undefined)return;
@@ -1789,3 +1796,67 @@
       h=h.replace(`onclick="openSnackRecord('${k}',${i})"><span class="calMealLabel">${escapeLife(x.label)}</span>`,`onclick="openSnackRecord('${k}',${i})"><span class="calMealLabel">${escapeLife(a[d.id])}</span>`);});}}catch(e){}
     return h;});}catch(e){}
 })();
+
+
+/* ===== 1215 '다른 날로 복제' — '다른 날로 옮기기'가 있는 기록 수정 창마다 옆에 붙임
+   루틴·프리타임 기록(시간·메모·식사), 간식, 퀵로그 기록, 데일리케어 숫자. 원래 날짜 기록은 그대로 두고 같은 기록을 고른 날에 하나 더 만듦 ===== */
+(function(){
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  async function pick(from){const pr=lgPickDate('어느 날로 복제할까요?',from);const b=document.querySelector('#lgDatePick [data-x="1"]');if(b)b.textContent='복제하기';return pr;}
+  const done=to=>{lgAfterMove();appToast(`${lgMD(to)}에 복제했어요`);};
+  function copyLife(from,id,to){
+    const all=loadLifeLogs(),log=(all[from]||[]).find(x=>x&&x.routineId===id);if(!log)return false;
+    const r=loadLifeRoutines().find(x=>x.id===id),meal=isMealFreeRoutine(r),c=clone(log);
+    const dst=Array.isArray(all[to])?all[to]:[],ex=dst.find(x=>x&&x.routineId===id);
+    if(ex&&meal){appAlert(`${lgMD(to)}에 이미 ${r?r.name:'이 식사'} 기록이 있어요.`);return false;}
+    if(ex){if(Number(c.duration)>0)ex.duration=(Number(ex.duration)||0)+Number(c.duration);const ents=freeLogEntries(ex).concat(freeLogEntries(c));if(ents.length){ex.memo=ents[0];if(ents.length>1)ex.extra=ents.slice(1);else delete ex.extra;}ex.completed=true;}
+    else{dst.push(c);all[to]=dst;}
+    saveLifeLogs(all);
+    if(meal)try{mealAdjustAll(to,c,1);}catch(e){}
+    try{if(rasIsReading(r)){const rl=loadReadingLogs();if(Array.isArray(rl[from])&&rl[from].length){rl[to]=(Array.isArray(rl[to])?rl[to]:[]).concat(clone(rl[from]));saveReadingLogs(rl);}}}catch(e){}
+    return true;
+  }
+  function copyList(load,save,from,idx,to){const all=load(),x=(all[from]||[])[idx];if(!x)return false;const c=clone(x);if(c&&typeof c.id==='string')c.id=c.id+'c'+Date.now().toString(36);(all[to]=Array.isArray(all[to])?all[to]:[]).push(c);return save(all)!==false;}
+  async function run(kind,row){
+    if(kind==='rt'){const c=(typeof routineInputContext!=='undefined'&&routineInputContext)||{},k=c.dateKey||lifeLogKey();
+      if(c.mode==='snack'&&c.index!=null){const to=await pick(k);if(!to||to===k)return;try{closeRoutineInputSheet();}catch(e){}if(copyList(loadSnackRecords,saveSnackRecords,k,c.index,to))done(to);return;}
+      if(!c.id)return;const to=await pick(k);if(!to||to===k)return;try{closeRoutineInputSheet();}catch(e){}if(copyLife(k,c.id,to))done(to);return;}
+    if(kind==='ql'){const c=typeof olCtx!=='undefined'?olCtx:null;if(!c||c.idx==null)return;const to=await pick(c.k);if(!to||to===c.k)return;if(copyList(loadOneOffLogs,saveOneOffLogs,c.k,c.idx,to)){try{closeOneOffLog();}catch(e){}done(to);}return;}
+    if(kind==='dc'){const k=row.dataset.k,id=row.dataset.id;if(!k||!id)return;const to=await pick(k);if(!to||to===k)return;
+      const all=getDailyCareValues(),val=(all[k]||{})[id];if(val===undefined)return;
+      if(all[to]&&all[to][id]!==undefined&&!await appConfirm(`${lgMD(to)}에 이미 기록이 있어요. 바꿀까요?`,{ok:'바꾸기'}))return;
+      (all[to]=all[to]||{})[id]=clone(val);localStorage.setItem(DAILY_CARE_VALUES_KEY,JSON.stringify(all));try{ltSync([to]);}catch(e){}
+      try{closeCustomDailyCareNumericPopup();}catch(e){}done(to);}
+  }
+  function deco(row){
+    if(!row||row.__lgCp||row.querySelector('.lgCopyBtn'))return;const mv=[...row.querySelectorAll('button')].find(b=>/다른 날로 옮기기/.test(b.textContent));if(!mv)return;
+    const kind=row.classList.contains('lgNumMv')?'dc':row.closest('#oneOffLogModal')?'ql':row.closest('#routineInputSheet')?'rt':'';if(!kind)return;
+    row.__lgCp=1;const i=document.createElement('i');i.textContent='·';const b=document.createElement('button');b.type='button';b.className='lgCopyBtn';b.textContent='다른 날로 복제';
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();run(kind,row);};mv.after(i,b);
+  }
+  new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1)continue;if(n.classList&&n.classList.contains('lgMoveRow'))deco(n);else if(n.querySelector){const r=n.querySelector('.lgMoveRow');if(r)deco(r);}}}).observe(document.documentElement,{childList:true,subtree:true});
+})();
+
+
+/* ===== 1215 기록이 여러 개일 때 '기록 삭제' → 지울 기록 고르기 (하나씩 / 전체 선택) ===== */
+window.lgDelPick=function(title,texts,onDel){
+  showRoutineActionSheet(title,[{label:'닫기',run:()=>{}}],{summary:''});
+  const card=document.querySelector('#routineActionSheet .routineActionCard'),box=document.getElementById('routineActionButtons');if(!box)return;
+  card?.querySelectorAll('.routineActionSummary,.rasSummary').forEach(x=>x.remove());
+  box.innerHTML='';box.className='routineActionButtons rasU rasOne rasV2 lgDelPick';card?.classList.add('rasUCard');
+  const hd=document.createElement('div');hd.className='lgDpHd';hd.innerHTML='<span>지울 기록을 골라 주세요</span><button type="button" class="lgDpAll">전체 선택</button>';box.appendChild(hd);
+  const list=document.createElement('div');list.className='lgDpList';
+  texts.forEach((t,i)=>{const l=document.createElement('label');l.className='lgDpRow';const c=document.createElement('input');c.type='checkbox';c.value=i;const sp=document.createElement('span');sp.textContent=t;l.append(c,sp);list.appendChild(l);});
+  box.appendChild(list);
+  const r=document.createElement('div');r.className='rasL3';
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='rasTxt';cancel.textContent='취소';cancel.onclick=()=>closeRoutineActionSheet();
+  const del=document.createElement('button');del.type='button';del.className='rasTxt rasRed';
+  r.append(cancel,del);box.appendChild(r);
+  const cbs=()=>[...list.querySelectorAll('input')],all=hd.querySelector('.lgDpAll');
+  const upd=()=>{const n=cbs().filter(c=>c.checked).length;del.textContent=n?`${n}개 삭제`:'삭제';del.disabled=!n;all.textContent=n===texts.length?'선택 해제':'전체 선택';list.querySelectorAll('.lgDpRow').forEach(l=>l.classList.toggle('on',l.firstChild.checked));};
+  list.onchange=upd;all.onclick=()=>{const on=cbs().every(c=>c.checked);cbs().forEach(c=>c.checked=!on);upd();};
+  del.onclick=async()=>{const idx=cbs().filter(c=>c.checked).map(c=>+c.value);if(!idx.length)return;closeRoutineActionSheet();
+    const msg=idx.length>=texts.length?'기록을 모두 삭제할까요?':`고른 기록 ${idx.length}개를 삭제할까요?`;
+    if(!(await appConfirm(msg,{danger:true,ok:'삭제'})))return;await onDel(idx);};
+  upd();
+};
