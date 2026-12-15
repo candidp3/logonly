@@ -26,6 +26,9 @@ select,input[type=text],textarea{border:1px solid var(--line);border-radius:8px;
 .btn:disabled{opacity:.45;cursor:default}
 #wrap{display:flex;align-items:flex-start}
 #stage{flex:1;min-width:0;overflow-x:auto;padding:14px}
+.rowBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;position:sticky;left:0}
+.rowBar.sel{outline:2px solid var(--acc)}
+.stAll{font-size:12px;color:var(--sub)}
 #cols{display:flex;gap:14px;align-items:flex-start}
 .col{background:var(--card);border:1px solid var(--line);border-radius:14px;flex:none;display:flex;flex-direction:column}
 .col.sel{outline:2px solid var(--acc)}
@@ -93,7 +96,7 @@ th{background:var(--chip);position:sticky;top:0}
 </header>
 <div class="banner hide" id="banner"></div>
 <div id="wrap">
-  <main id="stage"><div id="cols"></div></main>
+  <main id="stage"><div id="rowBar" class="rowBar"><button class="btn pri" id="btnRow">네 메뉴 공통 의견</button><span class="note" id="rowInfo"></span><span class="chip hide" id="rowCnt"></span></div><div id="cols"></div></main>
   <aside id="panel" class="hide">
     <h2 id="pTitle">화면을 고르세요</h2>
     <div class="meta" id="pMeta">각 화면 아래 [의견]을 누르면 이 칸에 그 화면 정보가 자동으로 들어가요.</div>
@@ -213,7 +216,7 @@ function storeSave(){
   });
   return saving;
 }
-async function refreshFromStore(){try{const r=await pull();if(r){ST=mergeSt(r,ST);COLS.forEach(paintCol);renderPanel();}}catch(e){}}
+async function refreshFromStore(){try{const r=await pull();if(r){ST=mergeSt(r,ST);COLS.forEach(paintCol);paintRow();renderPanel();}}catch(e){}}
 function scr(sid){return ST.screens[sid]||(ST.screens[sid]={design:'미검토',func:'미검토'});}
 /* 적용 범위: 한 의견을 여러 화면에 */
 const SCOPEN={menu:'이 메뉴 모든 유형',type:'네 메뉴 (이 유형)',all:'네 메뉴 · 모든 유형'};
@@ -370,7 +373,8 @@ function buildCols(){
     el.querySelector('[data-act=reload]').onclick=()=>loadCol(c);
     box.appendChild(el);COLS.push(c);c.ok=ok;paintCol(c);
   });
-  if(CUR){const n=COLS.find(x=>x.sid===CUR.sid);if(n)selectCol(n);else{CUR=null;renderPanel();}}
+  paintRow();
+  if(CUR){if(CUR.row)selectCol(rowObj());else{const n=COLS.find(x=>x.sid===CUR.sid);if(n)selectCol(n);else{CUR=null;renderPanel();}}}
   loadAll();
 }
 function paintCol(c){
@@ -403,24 +407,43 @@ function loadCol(c){
 
 /* ---------- 의견 칸 ---------- */
 let PICK=null,picking=null;
-function metaOf(c){const t=c.type?typeByKey(c.type):null;const wn=(WINS.find(x=>x[0]===c.win)||[])[1]||c.win;return {sid:c.sid,menu:c.menu==='main'?'-':(MENUS.find(m=>m[0]===c.menu)||[0,c.menu])[1],win:wn+(c.win==='main'||c.win==='special'?' · '+c.label:''),type:t?t[2]:'-',ver:VER};}
-function selectCol(c){COLS.forEach(x=>x.el.classList.toggle('sel',x===c));CUR=c;PICK=null;$('panel').classList.remove('hide');renderPanel();}
+function metaOf(c){if(c.row){const t=c.type?typeByKey(c.type):null;return {sid:c.sid,menu:'네 메뉴',win:(WINS.find(x=>x[0]===c.win)||[])[1]||c.win,type:t?t[2]:'-',ver:VER};}const t=c.type?typeByKey(c.type):null;const wn=(WINS.find(x=>x[0]===c.win)||[])[1]||c.win;return {sid:c.sid,menu:c.menu==='main'?'-':(MENUS.find(m=>m[0]===c.menu)||[0,c.menu])[1],win:wn+(c.win==='main'||c.win==='special'?' · '+c.label:''),type:t?t[2]:'-',ver:VER};}
+function rowSid(){const w=UI.win;if(w==='main')return 'main.*';if(w==='special')return 'special.*';const wd=WINS.find(x=>x[0]===w);return `*.${w}.${wd&&wd[2]?UI.type:'all'}`;}
+function rowObj(){const wd=WINS.find(x=>x[0]===UI.win)||[];return {row:true,sid:rowSid(),label:UI.win==='main'?'앱 화면 공통':UI.win==='special'?'특수 항목 공통':'네 메뉴 공통',win:UI.win,menu:'*',type:wd[2]?UI.type:null,mode:UI.win==='form'?UI.formMode:null};}
+function selectCol(c){$('rowBar').classList.toggle('sel',!!(c&&c.row));COLS.forEach(x=>x.el.classList.toggle('sel',!!(c&&(c.row?x.ok:x===c))));CUR=c;PICK=null;
+  if(c&&c.row&&(UI.scope==='one'||UI.scope==='menu'))UI.scope='type';
+  $('segScope').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===UI.scope));
+  $('panel').classList.remove('hide');renderPanel();}
+const colsOf=c=>c&&c.row?COLS.filter(x=>x.ok):(c?[c]:[]);
+function rowNotes(){return ST.notes.filter(n=>String(n.scope||'').includes('*')&&COLS.some(c=>hits(n,c.sid)));}
+function paintRow(){const wd=WINS.find(x=>x[0]===UI.win)||[];$('rowInfo').textContent=`${wd[1]||''}${wd[2]?' · '+typeByKey(UI.type)[2]:''} — 네 화면에 한 번에 의견·상태를 남겨요`;
+  const n=rowNotes().filter(x=>!x.done).length;$('rowCnt').textContent=`공통 의견 ${n}`;$('rowCnt').classList.toggle('hide',!n);}
 function renderPanel(){
   const c=CUR;$('pBody').classList.toggle('hide',!c);
   if(!c){$('pTitle').textContent='화면을 고르세요';return;}
-  const m=metaOf(c),s=scr(c.sid);
+  const m=metaOf(c);
   $('pTitle').textContent=c.label+' · '+((WINS.find(x=>x[0]===c.win)||[])[1]||'');
-  $('pMeta').innerHTML=`화면 ID <b>${esc(m.sid)}</b><br>메뉴 ${esc(m.menu)} · 창 ${esc(m.win)}<br>기록 유형 ${esc(m.type)} · 앱 ${esc(m.ver)}`;
-  $('stDesign').value=s.design;$('stFunc').value=s.func;
-  const ap=approvedFpOf(c,s),av=c.mode==='add'?s.approvedVerAdd:s.approvedVer;
-  $('fpNote').textContent=ap?(c.fp&&ap.join('\n')!==c.fp.join('\n')?'⚠ 최종 승인 때와 화면 구성이 달라요 ('+av+' 승인)':'최종 승인 기준과 같은 구성이에요 ('+av+' 승인)'):'';
-  $('scopeField').classList.toggle('hide',c.sid.split('.').length<3||c.sid.endsWith('.all'));
-  $('nPicked').classList.toggle('hide',!PICK);$('nPicked').textContent=PICK?PICK.path+(PICK.text?'  「'+PICK.text+'」':''):'';$('btnUnpick').classList.toggle('hide',!PICK);
+  if(c.row){
+    const cs=colsOf(c),same=k=>{const v=cs.map(x=>scr(x.sid)[k]);return v.every(y=>y===v[0])?v[0]:'';};
+    $('pMeta').innerHTML=`<b>${esc(c.label)}</b> — 여기서 쓴 의견은 ${cs.length}개 화면에 함께 보여요<br>창 ${esc(m.win)} · 기록 유형 ${esc(m.type)} · 앱 ${esc(m.ver)}`;
+    [['stDesign','design'],['stFunc','func']].forEach(([id,k])=>{const el=$(id),v=same(k);if(!el.querySelector('option[value=""]'))el.insertAdjacentHTML('afterbegin','<option value="">화면마다 달라요</option>');el.value=v;});
+    $('fpNote').textContent='상태를 고르면 네 화면에 한꺼번에 적용돼요.';
+  }else{
+    const s=scr(c.sid);[$('stDesign'),$('stFunc')].forEach(el=>el.querySelector('option[value=""]')?.remove());
+    $('pMeta').innerHTML=`화면 ID <b>${esc(m.sid)}</b><br>메뉴 ${esc(m.menu)} · 창 ${esc(m.win)}<br>기록 유형 ${esc(m.type)} · 앱 ${esc(m.ver)}`;
+    $('stDesign').value=s.design;$('stFunc').value=s.func;
+    const ap=approvedFpOf(c,s),av=c.mode==='add'?s.approvedVerAdd:s.approvedVer;
+    $('fpNote').textContent=ap?(c.fp&&ap.join('\n')!==c.fp.join('\n')?'⚠ 최종 승인 때와 화면 구성이 달라요 ('+av+' 승인)':'최종 승인 기준과 같은 구성이에요 ('+av+' 승인)'):'';
+  }
+  const tw=c.sid.split('.').length>=3&&!c.sid.endsWith('.all');
+  $('scopeField').classList.toggle('hide',!tw);
+  $('segScope').querySelectorAll('button').forEach(b=>b.classList.toggle('hide',!!c.row&&(b.dataset.v==='one'||b.dataset.v==='menu')));
+  $('nPicked').classList.toggle('hide',!PICK);$('nPicked').textContent=PICK?(PICK.from?'['+PICK.from+'] ':'')+PICK.path+(PICK.text?'  「'+PICK.text+'」':''):'';$('btnUnpick').classList.toggle('hide',!PICK);
   const prev=ST.notes.slice().reverse();
   $('nLink').innerHTML='<option value="">연결 안 함</option>'+prev.slice(0,60).map(n=>`<option value="${n.id}">${esc(n.sid)} · ${esc(n.text.slice(0,30))}</option>`).join('');
-  const mine=notesOf(c.sid).slice().sort((p,q)=>(!!p.done-!!q.done)||(!!q.fix-!!p.fix)||String(q.at).localeCompare(String(p.at)));
-  $('nList').innerHTML=mine.length?mine.map(noteHtml).join(''):'<div class="note">이 화면에 남긴 의견이 없어요.</div>';
-  const upd=(id,f)=>{const n=ST.notes.find(x=>x.id===id);if(!n)return;f(n);touch(n);storeSave();renderPanel();COLS.forEach(paintCol);};
+  const mine=(c.row?rowNotes():notesOf(c.sid)).slice().sort((p,q)=>(!!p.done-!!q.done)||(!!q.fix-!!p.fix)||String(q.at).localeCompare(String(p.at)));
+  $('nList').innerHTML=mine.length?mine.map(noteHtml).join(''):(c.row?'<div class="note">네 메뉴 공통 의견이 아직 없어요.</div>':'<div class="note">이 화면에 남긴 의견이 없어요.</div>');
+  const upd=(id,f)=>{const n=ST.notes.find(x=>x.id===id);if(!n)return;f(n);touch(n);storeSave();renderPanel();COLS.forEach(paintCol);paintRow();};
   $('nList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>upd(b.dataset.done,n=>{n.done=!n.done;}));
   $('nList').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>upd(b.dataset.ok,n=>{n.done=true;n.fix.okAt=localIso();}));
   $('nList').querySelectorAll('[data-again]').forEach(b=>b.onclick=()=>upd(b.dataset.again,n=>{n.again=(n.again||[]).concat([{ver:n.fix.ver,at:localIso()}]);n.fix=null;n.done=false;}));
@@ -434,26 +457,31 @@ function noteHtml(n){const ln=n.link&&ST.notes.find(x=>x.id===n.link);
 function saveNote(){
   const c=CUR;if(!c)return;const text=$('nText').value.trim();if(!text){toast('의견을 적어 주세요');return;}
   const m=metaOf(c);
-  const scope=scopeOf(m.sid,UI.scope);
+  const scope=c.row?(c.sid.split('.').length<3?c.sid:(UI.scope==='all'?`*.${c.win}.*`:c.sid)):scopeOf(m.sid,UI.scope);
   ST.notes.push(touch({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),sid:m.sid,scope,menu:m.menu,win:m.win,type:m.type,ver:m.ver,at:localIso(),kind:UI.kind,text,el:PICK,link:$('nLink').value||null,done:false}));
-  const s=scr(c.sid);if(s.design==='미검토'&&UI.kind==='design')s.design='수정 필요';if(s.func==='미검토'&&UI.kind==='func')s.func='수정 필요';touch(s);
-  $('nText').value='';PICK=null;storeSave();renderPanel();COLS.forEach(paintCol);toast(scope===m.sid?'의견을 저장했어요':'의견을 저장했어요 · '+scopeName(scope)+'에 함께 보여요');
+  colsOf(c).forEach(x=>{const s=scr(x.sid);if(s.design==='미검토'&&UI.kind==='design')s.design='수정 필요';if(s.func==='미검토'&&UI.kind==='func')s.func='수정 필요';touch(s);});
+  $('nText').value='';PICK=null;storeSave();renderPanel();COLS.forEach(paintCol);paintRow();toast(scope===m.sid&&!c.row?'의견을 저장했어요':'의견을 저장했어요 · '+(scopeName(scope)||'여러 화면')+'에 함께 보여요');
 }
 function setState(which,v){
-  const c=CUR;if(!c)return;const s=scr(c.sid);s[which]=v;touch(s);
-  if(which==='design'&&v==='최종 승인'){if(c.mode==='add'){s.approvedFpAdd=c.fp||[];s.approvedVerAdd=VER;}else{s.approvedFp=c.fp||[];s.approvedVer=VER;s.approvedAt=localIso();}toast('지금 화면 구성을 변경 방지 기준으로 저장했어요');}
-  storeSave();paintCol(c);renderPanel();
+  const c=CUR;if(!c||!v)return;
+  colsOf(c).forEach(x=>{const s=scr(x.sid);s[which]=v;touch(s);
+    if(which==='design'&&v==='최종 승인'){if(x.mode==='add'){s.approvedFpAdd=x.fp||[];s.approvedVerAdd=VER;}else{s.approvedFp=x.fp||[];s.approvedVer=VER;s.approvedAt=localIso();}}});
+  if(which==='design'&&v==='최종 승인')toast(c.row?'네 화면의 지금 구성을 변경 방지 기준으로 저장했어요':'지금 화면 구성을 변경 방지 기준으로 저장했어요');
+  else if(c.row)toast('네 화면에 함께 적용했어요');
+  storeSave();COLS.forEach(paintCol);renderPanel();
 }
 /* 화면에서 요소 고르기 */
 function startPick(){
-  const c=CUR;if(!c||!c.frame)return;const d=c.frame.contentDocument,R=c.R||RV(c.frame.contentWindow);
-  stopPick();toast('화면에서 고를 부분을 누르세요 (Esc: 취소)');
-  const ov=d.createElement('div');ov.style.cssText='position:fixed;pointer-events:none;border:2px solid #e0a100;background:rgba(224,161,0,.12);z-index:2147483647;border-radius:4px';d.body.appendChild(ov);
-  const mv=e=>{const r=e.target.getBoundingClientRect();Object.assign(ov.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});};
-  const ck=e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();PICK={path:R.path(e.target),text:(e.target.textContent||e.target.placeholder||'').trim().replace(/\s+/g,' ').slice(0,40)};stopPick();renderPanel();};
-  const key=e=>{if(e.key==='Escape')stopPick();};
-  d.addEventListener('mousemove',mv,true);d.addEventListener('click',ck,true);d.addEventListener('keydown',key,true);document.addEventListener('keydown',key,true);
-  picking=()=>{d.removeEventListener('mousemove',mv,true);d.removeEventListener('click',ck,true);d.removeEventListener('keydown',key,true);document.removeEventListener('keydown',key,true);ov.remove();};
+  const c=CUR;if(!c)return;const targets=colsOf(c).filter(x=>x.frame&&x.frame.contentDocument);if(!targets.length)return;
+  stopPick();toast(c.row?'아무 화면에서나 고를 부분을 누르세요 (Esc: 취소)':'화면에서 고를 부분을 누르세요 (Esc: 취소)');
+  const offs=[];const key=e=>{if(e.key==='Escape')stopPick();};document.addEventListener('keydown',key,true);
+  targets.forEach(x=>{const d=x.frame.contentDocument,R=x.R||RV(x.frame.contentWindow);
+    const ov=d.createElement('div');ov.style.cssText='position:fixed;pointer-events:none;border:2px solid #e0a100;background:rgba(224,161,0,.12);z-index:2147483647;border-radius:4px';d.body.appendChild(ov);
+    const mv=e=>{const r=e.target.getBoundingClientRect();Object.assign(ov.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});};
+    const ck=e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();PICK={path:R.path(e.target),text:(e.target.textContent||e.target.placeholder||'').trim().replace(/\s+/g,' ').slice(0,40),...(c.row?{from:x.label}:{})};stopPick();renderPanel();};
+    d.addEventListener('mousemove',mv,true);d.addEventListener('click',ck,true);d.addEventListener('keydown',key,true);
+    offs.push(()=>{d.removeEventListener('mousemove',mv,true);d.removeEventListener('click',ck,true);d.removeEventListener('keydown',key,true);ov.remove();});});
+  picking=()=>{offs.forEach(f=>{try{f();}catch(e){}});document.removeEventListener('keydown',key,true);};
 }
 function stopPick(){if(picking){picking();picking=null;}}
 
@@ -504,6 +532,7 @@ async function main(){
   $('btnJson').onclick=()=>copyOut(JSON.stringify(ST,null,1),'검수 기록 JSON');
   if(window.claude)$('btnExport').classList.add('hide');
   $('btnExport').onclick=exportJson;$('fileImp').onchange=e=>{if(e.target.files[0])importJson(e.target.files[0]);e.target.value='';};
+  $('btnRow').onclick=()=>selectCol(rowObj());
   $('btnSave').onclick=saveNote;$('btnPick').onclick=startPick;$('btnUnpick').onclick=()=>{PICK=null;renderPanel();};
   $('stDesign').onchange=e=>setState('design',e.target.value);$('stFunc').onchange=e=>setState('func',e.target.value);
   try{await loadApp();}catch(e){$('banner').textContent=e.message;$('banner').classList.remove('hide');return;}
