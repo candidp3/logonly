@@ -507,12 +507,19 @@
     w.addEventListener('click',e=>{if(e.target===w)w.remove();});
     document.body.appendChild(w);return w;
   }
+  /* 1215 데일리케어 단계 기록 메모: dcRecordMemo_v1 {날짜: {항목 id: 메모}} (값은 지금처럼 숫자로 따로 저장) */
+  const DCM='dcRecordMemo_v1';
+  function dcMemoAll(){try{const v=JSON.parse(localStorage.getItem(DCM)||'{}');return v&&typeof v==='object'?v:{};}catch(e){return {};}}
+  function dcMemoGet(k,id){return String((dcMemoAll()[k]||{})[id]||'');}
+  function dcMemoSet(k,id,t){const all=dcMemoAll();t=String(t||'').trim();if(t)(all[k]=all[k]||{})[id]=t;else if(all[k]){delete all[k][id];if(!Object.keys(all[k]).length)delete all[k];}localStorage.setItem(DCM,JSON.stringify(all));}
+  window.lgDcMemoGet=dcMemoGet;window.lgDcMemoSet=dcMemoSet;
   /* 단계: 일상 루틴 단계 창과 같게 (얼굴 5개 · 취소 / 저장) */
   function moodWin(id){
     const k=K();let cur=Number(dailyCareNumericValue(k,id))||0;
     const L=typeof LG_MOOD_LABEL!=='undefined'?LG_MOOD_LABEL:MOOD_LABELS;
-    const w=smallWin('lgDcMood',id,`<div class="lgMoodPick lgDcMoodPick">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${cur===n?'on':''}"><span>${appIconSvg('mood'+n)}</span><small>${E(L[n])}</small></button>`).join('')}</div>`,
-      ()=>{if(!cur)return false;writeDailyCareMetricValue(k,id,cur);});
+    const w=smallWin('lgDcMood',id,`<div class="lgMoodPick lgDcMoodPick">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${cur===n?'on':''}"><span>${appIconSvg('mood'+n)}</span><small>${E(L[n])}</small></button>`).join('')}</div>
+      <div class="lifeField lgCwMemo"><label>메모 <span class="fieldHint">선택</span></label><textarea rows="2" maxlength="300">${E(dcMemoGet(k,id))}</textarea></div>`,
+      w=>{if(!cur)return false;writeDailyCareMetricValue(k,id,cur);dcMemoSet(k,id,w.querySelector('.lgCwMemo textarea').value);});
     w.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{cur=+b.dataset.n;w.querySelectorAll('[data-n]').forEach(x=>x.classList.toggle('on',x===b));});
   }
   /* 시간 기록: 일상 루틴 '시간 직접 입력'과 같게 (분 · 빠른 입력 4개) */
@@ -520,7 +527,7 @@
     const k=K(),d=def(id),raw=readDailyCareMetricValue(k,id),cur=raw&&typeof raw==='object'?Number(raw.minutes)||0:(Number(raw)||0);
     let st=[];try{st=lgQuickSteps(Number(d.target)||0,true);}catch(e){st=[5,10,30];}
     const w=smallWin('lgDcMin',id,`<div class="routineInputUnitRow lgCwIn"><input type="number" inputmode="numeric" value="${cur||''}"><span>분</span></div>
-      <div class="rasQuick lgCwQ">${cur?`<button type="button" data-n="-${st[0]}">−${st[0]}분</button>`:''}${st.slice(0,cur?3:4).map(n=>`<button type="button" data-n="${n}">+${n}분</button>`).join('')}</div>`,
+      ${cur?`<div class="rasQuick lgCwQ">${[10,30,60].map(n=>`<button type="button" data-n="${n}">+${n}분</button>`).join('')}</div>`:''}`,
       w=>{const v=Number(String(w.querySelector('input').value||'').trim());if(!Number.isFinite(v)||v<0)return false;
         if(!v){const all=getDailyCareValues();if(all[k]){delete all[k][id];localStorage.setItem(DAILY_CARE_VALUES_KEY,JSON.stringify(all));}return;}
         writeDailyCareMetricValue(k,id,{...(raw&&typeof raw==='object'?raw:{}),minutes:Math.round(v)});});
@@ -552,6 +559,7 @@
     if(kind==='sleep'){try{const s=getStateForKey(k);['sleepStartAt','sleepEndAt','sleepMinutes'].forEach(x=>delete s[x]);saveStateForKey(k,s);if(k===activeDateKey)state=s;}catch(e){}try{clearSleepSession();}catch(e){}}
     if(kind==='dur'||kind==='min'){try{clearDailyCareDurationSession(id);}catch(e){}}
     const all=getDailyCareValues();if(all[k]){delete all[k][id];if(!Object.keys(all[k]).length)delete all[k];localStorage.setItem(DAILY_CARE_VALUES_KEY,JSON.stringify(all));}
+    try{dcMemoSet(k,id,'');}catch(e){}
   }
   function hasRec(id){try{return dcHasRecord(id,card(id));}catch(e){return false;}}
   function recordWin(id){
@@ -566,15 +574,21 @@
   function tap(id){
     const kind=kindOf(id);
     if(kind==='check'||kind==='memo'||kind==='other')return false;
-    if(!hasRec(id)){recordWin(id);return true;}
+    /* 1215 시간(얼마나): 일상 루틴처럼 [타이머 시작 / 시간 직접 입력], 타이머가 돌고 있으면 누르면 끝냄 */
+    if(kind==='min'){const ss=getDailyCareDurationSession(id);if(ss&&ss.startAt){endCustomDailyCareDuration(id);refresh();return true;}}
+    if(!hasRec(id)){
+      if(kind==='min'){const d0=def(id);ic(id);showRoutineActionSheet(d0.name||'',[{label:'타이머 시작',kind:'primary',run:()=>{startCustomDailyCareDuration(id);try{appToast(`${d0.name} 타이머를 시작했어요`);}catch(e){}}},{label:'시간 직접 입력',run:()=>minWin(id)}]);return true;}
+      recordWin(id);return true;}
     const d=def(id);let txt=valTxt(id);
     if(kind==='cum'){const t=total(id,K()),tg=Number(d.target)||0;txt=`${fmt(t)}${tg?' / '+fmt(tg):''}${d.unit||''}`;}
     if(kind==='num'){const v=dailyCareNumericValue(K(),id);if(v!=null)txt=fmt(v)+(d.unit||'');}
-    if(kind==='mood'){const v=Number(dailyCareNumericValue(K(),id));const L=typeof LG_MOOD_LABEL!=='undefined'?LG_MOOD_LABEL:MOOD_LABELS;if(v)txt=L[v]||txt;}
+    if(kind==='mood'){const v=Number(dailyCareNumericValue(K(),id));const L=typeof LG_MOOD_LABEL!=='undefined'?LG_MOOD_LABEL:MOOD_LABELS;if(v)txt=L[v]||txt;const mm=dcMemoGet(K(),id);if(mm)txt+=' | '+mm;}
     if(kind==='sleep'){try{const st=getStateForKey(K());const hm=x=>{const d=new Date(x);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};if(st.sleepStartAt&&st.sleepEndAt)txt=`${hm(st.sleepStartAt)}~${hm(st.sleepEndAt)} · ${lgDurText(Number(st.sleepMinutes)||0)}`;}catch(e){}}
     if(kind==='min'||kind==='dur'){const r=readDailyCareMetricValue(K(),id);if(r&&typeof r==='object'){const m=Number(r.minutes)||0;txt=(r.start&&r.end&&kind==='dur'?`${r.start}~${r.end} · `:'')+(m?((typeof lgDurText==='function')?lgDurText(m):formatDurationMin(m)):'');}}
     ic(id);
-    window.lgReSheet(d.name||'',[{txt:txt||'기록',edit:()=>recordWin(id)}],async()=>{await delRec(id);refresh();});
+    if(kind==='min'&&txt&&K()===getLocalDateKey(new Date()))txt='오늘 '+txt;
+    const ex=kind==='min'?[{label:'타이머 이어서',run:()=>{startCustomDailyCareDuration(id);try{appToast(`${d.name} 타이머를 시작했어요`);}catch(e){}}}]:[];
+    window.lgReSheet(d.name||'',[{txt:txt||'기록',edit:()=>recordWin(id)}],async()=>{await delRec(id);refresh();},ex);
     return true;
   }
   window.lgDcTap=tap;
@@ -704,4 +718,20 @@
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#dailyCareItemModal .rmBox'))[30,120].forEach(t=>setTimeout(fix,t));},true);
   /* 저장: 반복은 매일 */
   try{lgWrapAny('saveDailyCareItemEditor',f=>function(){try{const k=$('dailyCareScheduleKind');if(k&&k.value!=='daily'){k.value='daily';k.dispatchEvent(new Event('change',{bubbles:true}));}}catch(e){}return f.apply(this,arguments);});}catch(e){}
+})();
+
+/* ===== 1215 데일리케어 시간(얼마나) '타이머 이어서': 끝낼 때 그날 이미 있던 분에 더함 ===== */
+(function(){
+  if(typeof endCustomDailyCareDuration!=='function')return;
+  const endO=endCustomDailyCareDuration;
+  const isMin=id=>{try{const d=normalizeDailyCareDefinition(dailyCareDef(id));return d.type==='duration'&&d.durationTrackMinutes&&!d.durationTrackStart&&!d.durationTrackEnd;}catch(e){return false;}};
+  endCustomDailyCareDuration=function(id){
+    const ss=getDailyCareDurationSession(id);
+    if(!ss||!ss.startAt||!isMin(id))return endO.apply(this,arguments);
+    const k=ss.recordDateKey||activeDateKey,prev=readDailyCareMetricValue(k,id);
+    const pm=prev&&typeof prev==='object'?Number(prev.minutes)||0:(Number(prev)||0);
+    const r=endO.apply(this,arguments);
+    if(pm>0){const now=readDailyCareMetricValue(k,id);if(now&&typeof now==='object'){writeDailyCareMetricValue(k,id,{...now,minutes:(Number(now.minutes)||0)+pm});try{renderCustomDailyCare();renderDailyCareDashboard();}catch(e){}}}
+    return r;
+  };
 })();

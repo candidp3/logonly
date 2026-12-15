@@ -1654,7 +1654,7 @@
   function emo(){
     const p=$('iconPickerPopup');if(!p||p.classList.contains('hide'))return;
     const act=p.querySelector('.lgIcAct');if(!act||p.querySelector('.lgEmoRow'))return;
-    const r=document.createElement('div');r.className='lgEmoRow';r.innerHTML='<span>휴대폰 이모티콘</span><input type="text" inputmode="text" maxlength="8" placeholder="예: 🏊" aria-label="이모티콘">';
+    const r=document.createElement('div');r.className='lgEmoRow';r.innerHTML='<span>휴대폰 이모티콘</span><input type="text" inputmode="text" maxlength="8" placeholder="" aria-label="이모티콘">';
     act.before(r);
     const inp=r.querySelector('input');
     inp.addEventListener('input',()=>{const v=inp.value.trim();let g=v;try{const seg=new Intl.Segmenter(undefined,{granularity:'grapheme'});const it=[...seg.segment(v)];g=it.length?it[it.length-1].segment:'';}catch(e){g=[...v].slice(-2).join('');}
@@ -1743,6 +1743,8 @@
     const md=dcMode(),u=$('dailyCareEditUnit'),t=$('dailyCareEditTarget');
     if(md==='num.once'){if(u)u.placeholder='예: kg';if(t)t.placeholder='예: 50';}
     else if(md==='num.add'){if(u)u.placeholder='예: ml';if(t)t.placeholder='예: 2000';}
+    /* 1215: 목표에 자동으로 들어간 0은 비워서 예시만 보이게 (비워 두면 지금처럼 목표 없음으로 저장) */
+    if(t&&t.value!==''&&Number(t.value)===0&&document.activeElement!==t)t.value='';
     const sl=$('dailyCareDurationStartLabel'),el=$('dailyCareDurationEndLabel');if(sl)sl.placeholder='예: 취침';if(el)el.placeholder='예: 기상';
     /* 1211: 시작·종료 이름에 미리 채워진 기본값('시작'·'종료')은 비워서 예시만 보이게 (저장하면 비운 칸은 지금처럼 '시작'·'종료'로 저장) */
     if(m.dataset.lgRgClr!==($('dailyCareEditId')?.value||'new')){m.dataset.lgRgClr=$('dailyCareEditId')?.value||'new';if(sl&&sl.value==='시작')sl.value='';if(el&&el.value==='종료')el.value='';}
@@ -1860,3 +1862,69 @@ window.lgDelPick=function(title,texts,onDel){
     if(!(await appConfirm(msg,{danger:true,ok:'삭제'})))return;await onDel(idx);};
   upd();
 };
+
+/* ===== 1215 항목 추가·편집 창 제목 옆 작은 메뉴 이름표 (일상 루틴 · 프리타임 · 퀵로그 · 데일리케어)
+   창 구성은 네 메뉴가 같고, 어느 메뉴 항목인지 이름표로만 구분 ===== */
+(function(){
+  function tag(tid,name){const t=document.getElementById(tid);if(!t)return;let g=t.parentNode.querySelector(':scope>.lgMenuTag');
+    if(!g){g=document.createElement('span');g.className='lgMenuTag';t.after(g);}g.textContent=name;}
+  const SET=[
+    ['openRoutineModal',(id,block)=>{const rt=id?loadLifeRoutines().find(x=>x.id===id):null;const free=rt?rt.block==='free':block==='free';tag('routineModalTitle',free?'프리타임':'일상 루틴');}],
+    ['openOneOffRecordEditor',()=>tag('oneOffEditorTitle','퀵로그')],
+    ['openDailyCareItemEditor',()=>tag('dailyCareItemEditorTitle','데일리케어')]
+  ];
+  SET.forEach(([fn,set])=>{
+    const run=a=>{try{set(...a);}catch(e){}};
+    if(typeof LG_WRAPS!=='undefined'&&LG_WRAPS[fn]&&LG_WRAPS[fn].base){lgWrap(fn,9000500,o=>function(){const r=o.apply(this,arguments);run(arguments);return r;});return;}
+    const o=window[fn];if(typeof o!=='function')return;
+    window[fn]=function(){const r=o.apply(this,arguments);if(r&&typeof r.then==='function')r.then(()=>run(arguments));else run(arguments);return r;};
+  });
+  /* 같은 창이 다른 경로(마법사의 자세히 설정 등)로 열려도 이름표가 빠지지 않게: 처음 그릴 때 기본값 */
+  try{[['oneOffEditorTitle','퀵로그'],['dailyCareItemEditorTitle','데일리케어']].forEach(([t,n])=>tag(t,n));}catch(e){}
+})();
+
+/* ===== 1215 기록 입력창 '메모 (선택)' → '메모 선택' (선택은 얇은 글씨, 항목 편집창 칸 이름과 같은 모양) ===== */
+(function(){
+  const fix=l=>{if(l&&/^메모\s*\(선택\)$/.test(l.textContent.trim()))l.innerHTML='메모 <span class="fieldHint">선택</span>';};
+  const go=()=>fix(document.getElementById('olMemoLab'));
+  new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true,characterData:true});go();
+})();
+
+/* ===== 1215 누적 기록(숫자 · 더해 가기)은 데일리케어에서만 고를 수 있게
+   (이미 누적 기록인 항목은 편집할 때 그대로 보이고 쓸 수 있음) ===== */
+try{const al=rmAllowed;rmAllowed=function(cat,m,s){
+  if(cat!=='dc'&&m==='num'&&s==='add'&&!(typeof RMS!=='undefined'&&RMS&&RMS.cat===cat&&RMS.m==='num'&&RMS.s==='add'))return false;
+  return al.apply(this,arguments);};}catch(e){}
+
+/* ===== 1215 달력 MEALS 이름을 누르면 '캘린더에 보일 짧은 이름'을 바로 고침
+   일상 루틴 식사 → 항목의 calendarLabel · 퀵로그/데일리케어 식사 → qlCalLabel_v1 (항목 편집창의 같은 칸과 연결) ===== */
+(function(){
+  const CK='qlCalLabel_v1';
+  const calAll=()=>{try{return JSON.parse(localStorage.getItem(CK)||'{}')||{};}catch(e){return {};}};
+  function target(row){
+    const oc=row.getAttribute('onclick')||'';let m=/editCalendarRoutineRecord\('([^']+)','([^']+)'\)/.exec(oc);
+    if(m){const r=loadLifeRoutines().find(x=>x.id===m[2]);if(!r)return null;return {k:m[1],name:r.name,cur:String(r.calendarLabel||'').trim(),save:v=>{const L=loadLifeRoutines();const x=L.find(q=>q.id===r.id);if(!x)return;if(v)x.calendarLabel=v;else delete x.calendarLabel;saveLifeRoutines(L);}};}
+    m=/openSnackRecord\('([^']+)',(\d+)\)/.exec(oc);
+    if(m){const x=(loadSnackRecords()[m[1]]||[])[+m[2]];if(!x)return null;const d=loadOneOffDefinitions().find(q=>q.name===x.label);if(!d)return null;
+      return {k:m[1],name:String(d.name||'').replace(/⟪[a-z0-9_]+⟫\s*/g,'').trim(),cur:String(calAll()[d.id]||'').trim(),save:v=>{const a=calAll();if(v)a[d.id]=v;else delete a[d.id];localStorage.setItem(CK,JSON.stringify(a));}};}
+    return null;
+  }
+  function win(t,done){
+    document.getElementById('lgCalNameWin')?.remove();
+    const w=document.createElement('div');w.id='lgCalNameWin';w.className='routineActionOverlay';
+    w.innerHTML=`<div class="routineActionCard lgCwCard"><div class="routineActionTitle">캘린더에 보일 짧은 이름</div>
+      <div class="lifeField lgCalRow"><label class="lgCalLab"><span class="lgLabT">${escapeLife(t.name)} <span class="fieldHint lgOptHint">비우면 항목 이름</span></span><input maxlength="12" placeholder="예: 아침, 점심, 저녁"></label></div>
+      <div class="lifeActions lgGpAct"><button type="button" data-x="0">취소</button><button type="button" class="lifeSave" data-x="1">저장</button></div></div>`;
+    const inp=w.querySelector('input');inp.value=t.cur;
+    w.querySelector('[data-x="0"]').onclick=()=>w.remove();
+    w.querySelector('[data-x="1"]').onclick=()=>{t.save(String(inp.value||'').trim());w.remove();done();};
+    w.addEventListener('click',e=>{if(e.target===w)w.remove();});
+    document.body.appendChild(w);setTimeout(()=>{try{inp.focus();}catch(e){}},80);
+  }
+  document.addEventListener('click',e=>{
+    const lab=e.target.closest&&e.target.closest('.calMealRow .calMealLabel');if(!lab)return;
+    const t=target(lab.closest('.calMealRow'));if(!t)return;
+    e.stopPropagation();e.preventDefault();
+    win(t,()=>{try{appToast('짧은 이름을 바꿨어요');}catch(e){}try{renderCalendarDetail(t.k);}catch(e){}try{renderLifeCalendar();}catch(e){}});
+  },true);
+})();

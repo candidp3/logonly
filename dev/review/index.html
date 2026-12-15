@@ -103,7 +103,7 @@ th{background:var(--chip);position:sticky;top:0}
     <div id="pBody" class="hide">
       <div class="field"><span>디자인 상태</span><select id="stDesign"></select></div>
       <div class="field"><span>기능 상태</span><select id="stFunc"></select></div>
-      <div class="note" id="fpNote"></div>
+      <div class="note">'검수 대기'(Claude가 고쳐서 확인할 차례)는 의견을 보고 자동으로 표시돼요. 직접 고르는 건 미검토 · 수정 필요 · 최종 승인뿐이에요.</div><div class="note" id="fpNote"></div>
       <div class="field" style="margin-top:10px"><span>의견 종류</span>
         <span class="seg" id="segKind"><button data-v="design" class="on">디자인</button><button data-v="func">기능</button><button data-v="etc">기타</button></span></div>
       <div class="field" id="scopeField"><span>적용 범위 (같은 의견을 여러 화면에 한 번에)</span>
@@ -153,7 +153,7 @@ const WINS=[
   ['main','앱 화면 (오늘·달력·취미·기록·설정)',false]];
 const SPECIAL=[['sleep','수면','dc','수면'],['water','물','dc','물'],['protein','단백질','dc','단백질'],['snack','간식','ql','간식']];
 const MAINS=[['today','오늘'],['calendar','달력'],['books','취미'],['record','기록'],['backup','설정']];
-const STATES=['미검토','수정 필요','설계 확정','검수 대기','최종 승인'];
+const STATES=['미검토','수정 필요','최종 승인'];/* 설계 확정·검수 대기는 의견 상태로 자동 표시 (1215) */
 const SCLS={'수정 필요':'s1','설계 확정':'s2','검수 대기':'s3','최종 승인':'s4'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -224,6 +224,11 @@ function scopeOf(sid,k){const p=sid.split('.');if(p.length<3||p[2]==='all')retur
 function scopeName(sc){const p=String(sc||'').split('.');if(p[0]==='*'&&p[2]==='*')return SCOPEN.all;if(p[0]==='*')return SCOPEN.type;if(p[2]==='*')return SCOPEN.menu;return '';}
 function hits(n,sid){const a=String(n.scope||n.sid).split('.'),b=sid.split('.');if(a.length!==b.length)return n.sid===sid;return a.every((x,i)=>x==='*'||x===b[i]);}
 const notesOf=sid=>ST.notes.filter(n=>hits(n,sid));
+/* 보이는 상태: 고른 상태(미검토·수정 필요·최종 승인) + 의견으로 자동 판단
+   열린 의견 중 Claude가 아직 안 고친 게 있으면 '수정 필요', 모두 고쳤으면 '검수 대기'(확인 차례) */
+function eff(sid,k){const s=scr(sid),b=s[k];const op=notesOf(sid).filter(n=>!n.done&&(k==='design'?n.kind==='design':n.kind!=='design'));
+  if(op.length)return op.every(n=>n.fix)?'검수 대기':'수정 필요';
+  if(b==='설계 확정'||b==='검수 대기')return '수정 필요';return b;}
 
 /* ---------- 앱 파일 읽기 ---------- */
 async function loadApp(){
@@ -380,8 +385,8 @@ function buildCols(){
 function paintCol(c){
   const s=scr(c.sid),el=c.el;
   const d=el.querySelector('[data-st=d]'),f=el.querySelector('[data-st=f]');
-  d.textContent='디자인 '+s.design;d.className='chip '+(SCLS[s.design]||'');
-  f.textContent='기능 '+s.func;f.className='chip '+(SCLS[s.func]||'');
+  const ed=eff(c.sid,'design'),ef=eff(c.sid,'func');d.textContent='디자인 '+ed;d.className='chip '+(SCLS[ed]||'');
+  f.textContent='기능 '+ef;f.className='chip '+(SCLS[ef]||'');
   const mine=notesOf(c.sid),n=mine.filter(x=>!x.done).length,fx=mine.filter(x=>x.fix&&!x.done).length;el.querySelector('[data-cnt]').textContent=n?`열린 의견 ${n}`:'';
   const fe=el.querySelector('[data-fx]');fe.textContent=`확인할 것 ${fx}`;fe.classList.toggle('hide',!fx);
   const ap=approvedFpOf(c,s),chg=el.querySelector('[data-chg]');chg.classList.toggle('hide',!(ap&&c.fp&&ap.join('\n')!==c.fp.join('\n')));
@@ -431,7 +436,7 @@ function renderPanel(){
   }else{
     const s=scr(c.sid);[$('stDesign'),$('stFunc')].forEach(el=>el.querySelector('option[value=""]')?.remove());
     $('pMeta').innerHTML=`화면 ID <b>${esc(m.sid)}</b><br>메뉴 ${esc(m.menu)} · 창 ${esc(m.win)}<br>기록 유형 ${esc(m.type)} · 앱 ${esc(m.ver)}`;
-    $('stDesign').value=s.design;$('stFunc').value=s.func;
+    $('stDesign').value=STATES.includes(s.design)?s.design:'수정 필요';$('stFunc').value=STATES.includes(s.func)?s.func:'수정 필요';
     const ap=approvedFpOf(c,s),av=c.mode==='add'?s.approvedVerAdd:s.approvedVer;
     $('fpNote').textContent=ap?(c.fp&&ap.join('\n')!==c.fp.join('\n')?'⚠ 최종 승인 때와 화면 구성이 달라요 ('+av+' 승인)':'최종 승인 기준과 같은 구성이에요 ('+av+' 승인)'):'';
   }
@@ -490,10 +495,10 @@ function renderAll(){
   const fs=$('fState').value,open=$('fOpen').checked,fix=$('fFix').checked;
   const keep=n=>(!open||!n.done)&&(!fix||(n.fix&&!n.done));
   const sids=[...new Set([...Object.keys(ST.screens),...ST.notes.map(n=>n.scope||n.sid)])].sort();
-  const rows=sids.filter(sid=>{if(sid.includes('*'))return !fs&&ST.notes.some(n=>(n.scope||n.sid)===sid&&keep(n));const s=scr(sid);if(fs&&s.design!==fs&&s.func!==fs)return false;if(fix&&!ST.notes.some(n=>(n.scope||n.sid)===sid&&keep(n)))return false;return true;});
+  const rows=sids.filter(sid=>{if(sid.includes('*'))return !fs&&ST.notes.some(n=>(n.scope||n.sid)===sid&&keep(n));if(fs&&eff(sid,'design')!==fs&&eff(sid,'func')!==fs)return false;if(fix&&!ST.notes.some(n=>(n.scope||n.sid)===sid&&keep(n)))return false;return true;});
   $('storeNote').textContent=(DB?'저장 위치: 이 검수센터(계정에 저장 · Claude가 읽을 수 있음)':'저장 위치: 이 브라우저 (다른 기기와 공유하려면 파일로 내보내기)')+` · 화면 ${sids.length}개 · 의견 ${ST.notes.length}개`;
   $('allBody').innerHTML=`<table><thead><tr><th>화면 ID</th><th>디자인</th><th>기능</th><th>의견</th></tr></thead><tbody>${rows.map(sid=>{const star=sid.includes('*'),s=star?null:scr(sid);const ns=ST.notes.filter(n=>(n.scope||n.sid)===sid&&keep(n));
-    return `<tr><td class="sid">${esc(sid)}${star?`<br><span class="chip sc">${esc(scopeName(sid))}</span>`:''}</td><td>${s?`<span class="chip ${SCLS[s.design]||''}">${esc(s.design)}</span>`:'-'}</td><td>${s?`<span class="chip ${SCLS[s.func]||''}">${esc(s.func)}</span>`:'-'}</td><td>${ns.map(n=>`<div>• [${KINDN[n.kind]||''}] ${esc(n.text)}${n.el?` <span class="note">(${esc(n.el.text||n.el.path)})</span>`:''}${n.fix&&!n.done?` <span class="chip fx">${esc(n.fix.ver)} 고침 · 확인</span>`:''}</div>`).join('')}</td></tr>`;}).join('')}</tbody></table>`;
+    return `<tr><td class="sid">${esc(sid)}${star?`<br><span class="chip sc">${esc(scopeName(sid))}</span>`:''}</td><td>${s?`<span class="chip ${SCLS[eff(sid,'design')]||''}">${esc(eff(sid,'design'))}</span>`:'-'}</td><td>${s?`<span class="chip ${SCLS[eff(sid,'func')]||''}">${esc(eff(sid,'func'))}</span>`:'-'}</td><td>${ns.map(n=>`<div>• [${KINDN[n.kind]||''}] ${esc(n.text)}${n.el?` <span class="note">(${esc(n.el.text||n.el.path)})</span>`:''}${n.fix&&!n.done?` <span class="chip fx">${esc(n.fix.ver)} 고침 · 확인</span>`:''}</div>`).join('')}</td></tr>`;}).join('')}</tbody></table>`;
 }
 function toMarkdown(){
   const open=ST.notes.filter(n=>!n.done&&!n.fix);const by={};open.forEach(n=>{const k=n.scope||n.sid;(by[k]=by[k]||[]).push(n);});
@@ -517,7 +522,7 @@ function seg(id,key,cb){const s=$(id);s.querySelectorAll('button').forEach(b=>{b
 async function main(){
   $('selWin').innerHTML=WINS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');$('selWin').value=UI.win;
   $('selType').innerHTML=TYPES.map(t=>`<option value="${tkey(t)}">${t[2]}</option>`).join('');$('selType').value=UI.type;
-  [$('stDesign'),$('stFunc'),$('fState')].forEach(s=>s.insertAdjacentHTML('beforeend',STATES.map(x=>`<option>${x}</option>`).join('')));
+  [$('stDesign'),$('stFunc')].forEach(s=>s.insertAdjacentHTML('beforeend',STATES.map(x=>`<option>${x}</option>`).join('')));$('fState').insertAdjacentHTML('beforeend',['미검토','수정 필요','검수 대기','최종 승인'].map(x=>`<option>${x}</option>`).join(''));
   $('selWin').onchange=e=>{UI.win=e.target.value;buildCols();};
   $('selType').onchange=e=>{UI.type=e.target.value;buildCols();};
   seg('segTheme','theme',buildCols);seg('segFont','font',buildCols);seg('segW','w',buildCols);seg('segZ','z',()=>{$('cols').style.zoom=UI.z;});
