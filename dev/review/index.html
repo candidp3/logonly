@@ -76,6 +76,10 @@ th{background:var(--chip);position:sticky;top:0}
 .banner{background:#fff1cc;color:#5c4300;padding:8px 14px;font-size:13px;border-bottom:1px solid #ecd58f}
 .banner.hide{display:none}
 @media (max-width:900px){#panel{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:58vh;border-left:0;border-top:1px solid var(--line);z-index:30;box-shadow:0 -6px 20px rgba(0,0,0,.12)}}
+.edbox textarea{width:100%;min-height:70px;margin-top:6px}
+.tg{margin:10px 0 4px}.tgh{font-weight:700;font-size:13px;margin:6px 0;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.n.hl{outline:2px solid #e0a100;outline-offset:2px}
+#todoCnt{font-weight:400;font-size:11px;opacity:.9}
 </style>
 </head>
 <body>
@@ -90,6 +94,7 @@ th{background:var(--chip);position:sticky;top:0}
   <div class="grp"><label>보기</label><span class="seg" id="segZ"><button data-v="1">100%</button><button data-v="0.75" class="on">75%</button><button data-v="0.5">50%</button></span></div>
   <div class="grp">
     <button class="btn" id="btnReset" title="테스트 데이터를 처음 상태로 되돌리고 모든 화면을 다시 열어요">초기화</button>
+    <button class="btn pri" id="btnTodo">할 일 <span id="todoCnt"></span></button>
     <button class="btn" id="btnAll">의견 모아보기</button>
     <button class="btn" id="btnPanel">의견 칸</button>
   </div>
@@ -132,6 +137,15 @@ th{background:var(--chip);position:sticky;top:0}
   <div class="note" id="storeNote"></div>
   <div id="outBox" class="hide" style="margin-bottom:10px"><div class="note" id="outNote"></div><textarea id="outTa" readonly style="min-height:160px;font:12px ui-monospace,Menlo,monospace"></textarea></div>
   <div id="allBody"></div>
+</div></div>
+<div class="modal hide" id="mTodo"><div class="mbox">
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+    <b style="font-size:15px;margin-right:auto">할 일</b>
+    <span class="seg" id="segTodo"><button data-v="me" class="on">내가 확인할 것</button><button data-v="cl">Claude가 고칠 것</button></span>
+    <button class="btn sm" id="btnTodoClose">닫기</button>
+  </div>
+  <div class="note" id="todoNote"></div>
+  <div id="todoBody"></div>
 </div></div>
 <div class="toast" id="toast"></div>
 <script>
@@ -452,12 +466,13 @@ function renderPanel(){
   $('nList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>upd(b.dataset.done,n=>{n.done=!n.done;}));
   $('nList').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>upd(b.dataset.ok,n=>{n.done=true;n.fix.okAt=localIso();}));
   $('nList').querySelectorAll('[data-again]').forEach(b=>b.onclick=()=>upd(b.dataset.again,n=>{n.again=(n.again||[]).concat([{ver:n.fix.ver,at:localIso()}]);n.fix=null;n.done=false;}));
+  bindEdit($('nList'),()=>{renderPanel();COLS.forEach(paintCol);paintRow();});
   $('nList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 지워요';return;}ST.del[b.dataset.del]=now();ST.notes=ST.notes.filter(x=>x.id!==b.dataset.del);storeSave();renderPanel();COLS.forEach(paintCol);});
 }
 const KINDN={design:'디자인',func:'기능',etc:'기타'};
 function noteHtml(n){const ln=n.link&&ST.notes.find(x=>x.id===n.link);
   const sn=scopeName(n.scope),fx=n.fix&&!n.done;
-  return `<div class="n${n.done?' done':''}${fx?' fix':''}"><div class="h"><span class="chip">${KINDN[n.kind]||n.kind}</span>${sn?`<span class="chip sc">${esc(sn)}</span>`:''}<span>${esc(String(n.at).slice(0,16).replace('T',' '))} · ${esc(n.ver)}</span><span style="margin-left:auto"></span>${fx?'':`<button class="btn sm" data-done="${n.id}">${n.done?'다시 열기':'처리함'}</button>`}<button class="btn sm" data-del="${n.id}">지우기</button></div><pre>${esc(n.text)}</pre>${n.el?`<div class="el">${esc(n.el.path)}${n.el.text?' 「'+esc(n.el.text)+'」':''}</div>`:''}${ln?`<div class="note">↳ 연결: ${esc(ln.sid)} · ${esc(ln.text.slice(0,40))}</div>`:''}${n.autoDone?`<div class="note">${esc(n.autoDone)}</div>`:''}${n.sid!==CUR?.sid&&!sn?`<div class="note">처음 남긴 화면: ${esc(n.origSid||n.sid)}</div>`:''}
+  return `<div class="n${n.done?' done':''}${fx?' fix':''}"><div class="h"><span class="chip">${KINDN[n.kind]||n.kind}</span>${sn?`<span class="chip sc">${esc(sn)}</span>`:''}<span>${esc(String(n.at).slice(0,16).replace('T',' '))} · ${esc(n.ver)}</span><span style="margin-left:auto"></span>${fx?'':`<button class="btn sm" data-done="${n.id}">${n.done?'다시 열기':'처리함'}</button>`}<button class="btn sm" data-edit="${n.id}">고치기</button><button class="btn sm" data-del="${n.id}">지우기</button></div><pre data-tx="${n.id}">${esc(n.text)}</pre>${n.el?`<div class="el">${esc(n.el.path)}${n.el.text?' 「'+esc(n.el.text)+'」':''}</div>`:''}${ln?`<div class="note">↳ 연결: ${esc(ln.sid)} · ${esc(ln.text.slice(0,40))}</div>`:''}${n.autoDone?`<div class="note">${esc(n.autoDone)}</div>`:''}${n.sid!==CUR?.sid&&!sn?`<div class="note">처음 남긴 화면: ${esc(n.origSid||n.sid)}</div>`:''}
     ${fx?`<div class="fixbar"><span class="chip fx">${esc(n.fix.ver)}에서 고쳤어요</span>${n.fix.msg?`<span>${esc(n.fix.msg)}</span>`:''}<span style="margin-left:auto"></span><button class="btn sm pri" data-ok="${n.id}">확인 완료</button><button class="btn sm" data-again="${n.id}">아직이에요</button></div>`:''}</div>`;}
 function saveNote(){
   const c=CUR;if(!c)return;const text=$('nText').value.trim();if(!text){toast('의견을 적어 주세요');return;}
@@ -490,6 +505,47 @@ function startPick(){
 }
 function stopPick(){if(picking){picking();picking=null;}}
 
+/* ---------- 저장한 의견 고치기 (1216) ---------- */
+function bindEdit(box,after){
+  box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.edit,n=ST.notes.find(x=>x.id===id);if(!n)return;const pre=box.querySelector(`[data-tx="${id}"]`);if(!pre||pre.dataset.on)return;pre.dataset.on='1';
+    const w=document.createElement('div');w.className='edbox';
+    w.innerHTML=`<span class="seg ek">${['design','func','etc'].map(k=>`<button data-v="${k}" class="${n.kind===k?'on':''}">${KINDN[k]}</button>`).join('')}</span><textarea></textarea><div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm pri" data-s="1">저장</button><button class="btn sm" data-s="0">취소</button></div>`;
+    const ta=w.querySelector('textarea');ta.value=n.text;let kind=n.kind;
+    w.querySelectorAll('.ek button').forEach(x=>x.onclick=()=>{kind=x.dataset.v;w.querySelectorAll('.ek button').forEach(y=>y.classList.toggle('on',y===x));});
+    w.querySelector('[data-s="0"]').onclick=()=>after();
+    w.querySelector('[data-s="1"]').onclick=()=>{const t=ta.value.trim();if(!t){toast('내용을 적어 주세요');return;}n.text=t;n.kind=kind;n.edited=localIso();touch(n);storeSave();toast('의견을 고쳤어요');after();};
+    pre.replaceWith(w);ta.focus();});
+}
+/* ---------- 할 일: 내가 확인할 것 / Claude가 고칠 것 (1216) ---------- */
+const todoMe=()=>ST.notes.filter(n=>!n.done&&n.fix);
+const todoCl=()=>ST.notes.filter(n=>!n.done&&!n.fix);
+function paintTodoCnt(){const a=todoMe().length,b=todoCl().length;$('todoCnt').textContent=`확인 ${a} · 고칠 것 ${b}`;}
+function sidWhere(sid){const p=String(sid).split('.');if(p[0]==='main'){const m=MAINS.find(x=>x[0]===p[1]);return '앱 화면 · '+(m?m[1]:p[1]);}
+  const mn=p[0]==='*'?'네 메뉴':(MENUS.find(x=>x[0]===p[0])||[])[1]||p[0];const wd=WINS.find(x=>x[0]===p[1]);const ty=p[2]&&p[2]!=='all'&&p[2]!=='*'?typeByKey(p[2]):null;
+  return [mn,wd?wd[1]:p[1],p[2]==='*'?'모든 유형':ty?ty[2]:''].filter(Boolean).join(' · ');}
+async function goSid(sid,id){
+  const p=String(sid).split('.');$('mTodo').classList.add('hide');
+  if(p[0]==='main'){UI.win='main';}else{UI.win=p[1];if(p[2]&&p[2]!=='all'&&p[2]!=='*'&&TYPES.some(t=>tkey(t)===p[2]))UI.type=p[2];}
+  $('selWin').value=UI.win;$('selType').value=UI.type;buildCols();$('panel').classList.remove('hide');
+  for(let i=0;i<40;i++){await sleep(150);if(COLS.length&&COLS.every(c=>c.ok!==undefined))break;}
+  const c=p[0]==='*'?null:COLS.find(x=>x.sid===sid||(p[0]==='main'&&x.sid===sid)||x.menu===p[0]);
+  if(c)selectCol(c);else if(typeof rowObj==='function')selectCol(rowObj());
+  setTimeout(()=>{const el=id&&document.querySelector(`#nList [data-tx="${id}"]`);if(el){el.closest('.n').classList.add('hl');el.scrollIntoView({block:'center'});}},300);
+}
+function renderTodo(){
+  const me=UI.todo!=='cl';$('segTodo').querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='me')===me));
+  const L=(me?todoMe():todoCl()).slice().sort((a,b)=>String(a.scope||a.sid).localeCompare(String(b.scope||b.sid))||String(a.at).localeCompare(String(b.at)));
+  $('todoNote').textContent=me?'Claude가 고친 의견이에요. [화면 열기]로 바로 그 화면에서 확인하고, 여기서 [확인 완료] 또는 [아직이에요]를 눌러도 돼요.':'아직 Claude가 고치지 않은 의견이에요. 여기서 바로 고칠 수 있어요.';
+  const g={};L.forEach(n=>{const k=sidWhere(n.scope||n.sid);(g[k]=g[k]||[]).push(n);});
+  $('todoBody').innerHTML=L.length?Object.entries(g).map(([k,ns])=>`<div class="tg"><div class="tgh">${esc(k)} <span class="note">${ns.length}</span></div>${ns.map(n=>`<div class="n${n.fix?' fix':''}"><div class="h"><span class="chip">${KINDN[n.kind]||n.kind}</span><span>${esc(String(n.at).slice(5,16).replace('T',' '))}</span><span style="margin-left:auto"></span><button class="btn sm" data-go="${n.id}">화면 열기</button><button class="btn sm" data-edit="${n.id}">고치기</button></div><pre data-tx="${n.id}">${esc(n.text)}</pre>${n.el?`<div class="el">${esc(n.el.text||n.el.path)}</div>`:''}${me?`<div class="fixbar"><span class="chip fx">${esc(n.fix.ver)}에서 고쳤어요</span>${n.fix.msg?`<span>${esc(n.fix.msg)}</span>`:''}<span style="margin-left:auto"></span><button class="btn sm pri" data-ok="${n.id}">확인 완료</button><button class="btn sm" data-again="${n.id}">아직이에요</button></div>`:''}</div>`).join('')}</div>`).join(''):`<div class="note" style="padding:20px 0">${me?'확인할 것이 없어요.':'Claude가 고칠 의견이 없어요.'}</div>`;
+  const B=$('todoBody'),re=()=>{renderTodo();paintTodoCnt();COLS.forEach(paintCol);if(CUR)renderPanel();};
+  const upd=(id,f)=>{const n=ST.notes.find(x=>x.id===id);if(!n)return;f(n);touch(n);storeSave();re();};
+  B.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>upd(b.dataset.ok,n=>{n.done=true;n.fix.okAt=localIso();}));
+  B.querySelectorAll('[data-again]').forEach(b=>b.onclick=()=>upd(b.dataset.again,n=>{n.again=(n.again||[]).concat([{ver:n.fix.ver,at:localIso()}]);n.fix=null;n.done=false;}));
+  B.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const n=ST.notes.find(x=>x.id===b.dataset.go);if(n)goSid(n.scope&&n.scope.includes('*')?n.scope:n.sid,n.id);});
+  bindEdit(B,re);
+}
 /* ---------- 의견 모아보기 · 내보내기 ---------- */
 function renderAll(){
   const fs=$('fState').value,open=$('fOpen').checked,fix=$('fFix').checked;
@@ -530,6 +586,9 @@ async function main(){
   $('btnReset').onclick=()=>{toast('테스트 데이터를 처음 상태로 되돌려 다시 열어요');buildCols();};
   $('btnPanel').onclick=()=>$('panel').classList.toggle('hide');
   $('btnAll').onclick=()=>{renderAll();$('mAll').classList.remove('hide');};
+  $('btnTodo').onclick=()=>{renderTodo();$('mTodo').classList.remove('hide');};$('btnTodoClose').onclick=()=>$('mTodo').classList.add('hide');
+  $('segTodo').querySelectorAll('button').forEach(b=>b.onclick=()=>{UI.todo=b.dataset.v;renderTodo();});
+  setInterval(paintTodoCnt,1500);
   $('btnClose').onclick=()=>$('mAll').classList.add('hide');
   $('fState').onchange=renderAll;$('fOpen').onchange=renderAll;$('fFix').onchange=renderAll;
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshFromStore();});window.addEventListener('focus',refreshFromStore);

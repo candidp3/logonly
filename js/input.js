@@ -410,7 +410,7 @@
     if(!t||!t.m||!t.fields.some(isX))return F0.apply(this,arguments);
     const base={...t,fields:t.fields.map(f=>isX(f)?{...f,x:0,label:'\u0000'+f.label}:f)};
     const o=F0.call(this,base,String(raw||'').split(/\s*\|\s*/).filter(s=>!t.fields.some(f=>isX(f)&&s.startsWith(String(f.label)+':'))).join(' | '));
-    try{const v=tplParse(t,raw);const ex=t.fields.map((f,i)=>{if(!isX(f))return '';const s=xFmt(f,v[i]);return s?`${f.label} ${s}`:'';}).filter(Boolean);if(ex.length){const m=/^(.*?)\s+(with\s+.+)$/.exec(o.left||'');const core=m?m[1]:o.left,who=m?m[2]:'';o.left=[core].concat(ex).filter(Boolean).join(' | ')+(who?' '+who:'');}}catch(e){}
+    try{const v=tplParse(t,raw);const ex=t.fields.map((f,i)=>{if(!isX(f))return '';const s=xFmt(f,v[i]);return s||''; /* 1216: 추가 칸은 칸 이름 없이 내용만 */}).filter(Boolean);if(ex.length){const m=/^(.*?)\s+(with\s+.+)$/.exec(o.left||'');const core=m?m[1]:o.left,who=m?m[2]:'';o.left=[core].concat(ex).filter(Boolean).join(' | ')+(who?' '+who:'');}}catch(e){}
     return o;
   };
   const I0=mtInfer;mtInfer=function(t){const s=I0.apply(this,arguments);try{s.order=t&&t.m?t.fields.map(f=>f.label):null;}catch(e){}return s;};
@@ -1926,5 +1926,40 @@ try{const al=rmAllowed;rmAllowed=function(cat,m,s){
     const t=target(lab.closest('.calMealRow'));if(!t)return;
     e.stopPropagation();e.preventDefault();
     win(t,()=>{try{appToast('짧은 이름을 바꿨어요');}catch(e){}try{renderCalendarDetail(t.k);}catch(e){}try{renderLifeCalendar();}catch(e){}});
+  },true);
+})();
+
+/* ===== 1216 기록 입력창의 날짜(오늘 · 12/16 수)를 누르면 다른 날에 기록
+   날짜를 고르면 그날 기준으로 같은 기록 창을 다시 열고, 창이 닫히면(저장·취소) 오늘로 돌아옴 ===== */
+(function(){
+  let last=null;
+  /* 함수는 감싸지 않고, 누른 카드의 onclick 에서 어떤 항목인지만 읽어 둠 */
+  document.addEventListener('click',e=>{if(window.__lgDayRe)return;const el=e.target.closest&&e.target.closest('[onclick]');if(!el)return;const oc=el.getAttribute('onclick')||'';
+    let m=/handleRoutineRowTap\([^,]*,\s*'([^']+)'\)/.exec(oc);if(m){last={fn:'handleRoutineRowTap',id:m[1]};return;}
+    m=/(openOneOffQuick|openCustomDailyCareNumericPopup)\('([^']+)'\)/.exec(oc);if(m)last={fn:m[1],id:m[2]};},true);
+
+  document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('.dailyCareItemCard[data-daily-care-id]');if(c&&!window.__lgDayRe)last={fn:'dc',id:c.dataset.dailyCareId};},true);
+  const REC='#routineInputSheet:not(.hide),#dailyCareNumericModal:not(.hide),#oneOffLogModal:not(.hide),.routineActionOverlay.lgCw,#lgDcMood,#lgDcMin,#lgCumWin';
+  const anyOpen=()=>[...document.querySelectorAll(REC)].some(e=>e.offsetParent!==null||getComputedStyle(e).display!=='none');
+  function closeAll(){['closeRoutineInputSheet','closeCustomDailyCareNumericPopup','closeOneOffLog','closeRoutineActionSheet'].forEach(f=>{try{if(typeof window[f]==='function')window[f]();}catch(e){}});
+    document.querySelectorAll('.routineActionOverlay.lgCw,#lgDcMood,#lgDcMin,#lgCumWin').forEach(e=>e.remove());}
+  function refresh(){['renderLifeGuide','renderCustomDailyCare','renderDailyCareDashboard','renderOneOffTodayLogs','renderOneOffQuick','renderLifeCalendar','renderRecordDashboard'].forEach(f=>{try{if(typeof window[f]==='function')window[f]();}catch(e){}});}
+  document.addEventListener('click',async e=>{
+    const d=e.target.closest&&e.target.closest('.ipDay');if(!d||!d.textContent.trim())return;
+    if(!last||d.closest('#routineActionSheet'))return;
+    e.preventDefault();e.stopPropagation();
+    const keep=activeDateKey,cur=lifeLogKey(),today=getLocalDateKey(new Date());
+    const p=lgPickDate('어느 날에 기록할까요?',cur);
+    setTimeout(()=>{const b=document.querySelector('#lgDatePick [data-x="1"]');if(b)b.textContent='이 날로';},0);
+    const k=await p;if(!k||k===cur)return;
+    const it=last;closeAll();
+    activeDateKey=k;window.__lgDayRe=1;
+    try{if(it.fn==='dc'){if(!(window.lgDcTap&&window.lgDcTap(it.id)))openCustomDailyCareNumericPopup(it.id);}else window[it.fn](...(it.fn==='handleRoutineRowTap'?[null,it.id]:[it.id]));}catch(x){console.warn(x);}finally{window.__lgDayRe=0;}
+    const lab=(()=>{try{const dd=parseDateKeyLocal(k),W='일월화수목금토';return `${dd.getMonth()+1}/${dd.getDate()} ${W[dd.getDay()]}`;}catch(x){return k;}})();
+    [60,250,600].forEach(ms=>setTimeout(()=>document.querySelectorAll('.ipDay').forEach(x=>{if(x.offsetParent!==null&&x.textContent.trim())x.textContent=lab;}),ms));
+    try{appToast(`${lgMD(k)}에 기록해요`);}catch(x){}
+    await new Promise(r=>setTimeout(r,400));
+    const iv=setInterval(()=>{if(anyOpen()||document.getElementById('lgDatePick'))return;clearInterval(iv);
+      activeDateKey=(keep&&keep!==k)?keep:today;refresh();},300);
   },true);
 })();

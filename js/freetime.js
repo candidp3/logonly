@@ -144,7 +144,10 @@
       const base=tdsBase||lifeLogKey();let h='';
       for(let i=0;i<7;i++){const k=periodAddDays(base,-i),it=quickLogItems(k,false);if(!it.length)continue;
         h+=`<div class="ftwDay"><div class="ftwH"><b>${tdsDayLabel(k)}</b><em>${it.length}개</em></div>${it.map(x=>{const nm=String(x.n||'').replace(TOK,'').trim(),c=col(nm);
-          const inner=`<i style="${c?`background:${c}`:''}"></i><span class="ftwN">${E(nm)}</span><span class="ftwL">${E(clean(x.t))}</span><span class="ftwR"></span>`;
+          /* 1216 메모(기록 틀)는 프리타임과 같은 모양: 왼쪽 내용 · 추가 칸 with 누구랑 / 오른쪽 장소 | 시간 */
+          let L=clean(x.t),R='';try{const m=/^openOneOffLog\('([^']+)',(\d+),'([^']+)'\)$/.exec(x.c||'');if(m){const lg=(loadOneOffLogs()[m[3]]||[])[+m[2]],t=tplGet(m[1]);
+            if(lg&&t&&t.m&&String(lg.memo||'').trim()){const f=mtFormat(t,String(lg.memo));L=f.left||L;R=f.right||'';}}}catch(e){}
+          const inner=`<i style="${c?`background:${c}`:''}"></i><span class="ftwN">${E(nm)}</span><span class="ftwL">${E(L)}</span><span class="ftwR">${E(R)}</span>`;
           return x.c?`<button type="button" class="ftwRow" onclick="${E(x.c)}">${inner}</button>`:`<div class="ftwRow">${inner}</div>`;}).join('')}</div>`;}
       if(h){const head=box.querySelector('.tdsSecT');box.innerHTML=(head?head.outerHTML:'<div class="tdsSecT">최근 7일</div>')+h;}
     }catch(e){console.warn(e);}
