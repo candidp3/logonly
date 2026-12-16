@@ -1382,9 +1382,7 @@
         const t=qtGet(),v=Number(dailyCareNumericValue(k,id))||0;
         if(v>0&&!(t&&t.id===id)){
           lgReSheet(nm,[{txt:`오늘 ${formatDurationMin(v)}`,edit:()=>openCustomDailyCareNumericPopup(id)}],()=>dcClearNumeric(id),
-            t?[]:[{label:'타이머 이어서',run:()=>{qtSet({id,start:Date.now()});refresh();try{appToast(`${nm} 타이머를 시작했어요`);}catch(e){}}},
-              /* 1217 직접 입력해서 더하기 */
-              {label:'직접 입력',run:()=>window.lgAddMin&&lgAddMin(id)}]);return;}
+            t?[]:[{label:'추가',run:()=>window.lgAddPick&&lgAddPick(nm,()=>{qtSet({id,start:Date.now()});refresh();try{appToast(`${nm} 타이머를 시작했어요`);}catch(e){}},()=>window.lgAddMin&&lgAddMin(id))}]);return;}
       }
     }catch(e){console.warn(e);}
     return f.apply(this,arguments);
@@ -2124,6 +2122,42 @@ try{const mt=rmMount;rmMount=function(box,cat){const r=mt.apply(this,arguments);
   /* 프리타임: 일상 루틴 '시간 더하기' 입력창(add)을 씀 */
   try{const ot=openTimeRoutineActions;openTimeRoutineActions=function(id){
     const r=loadLifeRoutines().find(x=>x.id===id);if(!r||r.block!=='free')return ot.apply(this,arguments);
-    const s0=showRoutineActionSheet;showRoutineActionSheet=function(t,acts){try{if(Array.isArray(acts)&&acts.some(a=>a.label==='타이머 이어서')&&!acts.some(a=>a.label==='직접 입력')){const j=acts.findIndex(a=>a.label==='타이머 이어서');acts.splice(j+1,0,{label:'직접 입력',run:()=>setRoutineMinutes(id,'add')});}}catch(e){}return s0.apply(this,arguments);};
+    const s0=showRoutineActionSheet;showRoutineActionSheet=function(t,acts){try{const j=Array.isArray(acts)?acts.findIndex(a=>a.label==='타이머 이어서'):-1;
+      if(j>=0)acts.splice(j,1,{label:'추가',run:()=>lgAddPick(r.name,()=>startActivityTimer(id),()=>setRoutineMinutes(id,'add'))});}catch(e){}return s0.apply(this,arguments);};
     try{return ot.apply(this,arguments);}finally{showRoutineActionSheet=s0;}};}catch(e){}
 })();
+
+
+/* ===== 1217 시간(얼마나) 다시 누를 때 (프리타임 · 퀵로그): [기록 상자] · 추가 · 기록 삭제 · 닫기
+   - 추가 → [타이머 시작 / 직접 입력] 고르기 (타이머는 그날 시간에 더해짐)
+   - 기록 고치는 창에도 [타이머 이어서]
+   - 퀵로그 시간 기록에 기록한 시각을 남김 (최근 7일 오른쪽) ===== */
+(function(){
+  window.lgAddPick=function(nm,timer,manual){setTimeout(()=>showRoutineActionSheet(nm,[{label:'타이머 시작',kind:'primary',run:timer},{label:'직접 입력',run:manual}]),60);};
+  const QTA='qlTimeAt_v1';
+  const qta=()=>{try{return JSON.parse(localStorage.getItem(QTA)||'{}')||{};}catch(e){return {};}};
+  window.lgQlTimeAt=(id,k)=>((qta()[id]||{})[k])||'';
+  try{const w=writeDailyCareMetricValue;writeDailyCareMetricValue=function(k,id,v){const r=w.apply(this,arguments);
+    try{if(typeof qkOf==='function'&&qkOf(id)==='time'&&loadOneOffDefinitions().some(d=>d.id===id)){const m=qta();m[id]=m[id]||{};if(v==null||v===''||!(Number(v)>0))delete m[id][k];else m[id][k]=new Date().toISOString();localStorage.setItem(QTA,JSON.stringify(m));}}catch(e){}
+    return r;};}catch(e){}
+  /* 고치는 창의 [타이머 이어서] */
+  function btn(host,before,run){if(!host||host.querySelector('.lgTmGo'))return;const b=document.createElement('button');b.type='button';b.className='lgTmGo';b.textContent='타이머 이어서';b.onclick=run;host.insertBefore(b,before||null);}
+  const drop=host=>host&&host.querySelectorAll('.lgTmGo').forEach(x=>x.remove());
+  try{lgWrapAny('openRoutineInputSheet',o=>function(ctx){const r=o.apply(this,arguments);
+    try{const card=document.querySelector('#routineInputSheet .routineInputCard');drop(card);
+      const rt=ctx&&ctx.mode==='time'&&ctx.timeMode!=='add'&&loadLifeRoutines().find(x=>x.id===ctx.id);
+      const today=!ctx.dateKey||ctx.dateKey===getLocalDateKey(new Date());
+      if(rt&&rt.block==='free'&&today&&!(typeof isTimerRunningFor==='function'&&isTimerRunningFor(rt.id)))[0,120,300].forEach(ms=>setTimeout(()=>{const c=document.querySelector('#routineInputSheet .routineInputCard');if(!c||document.getElementById('routineInputSheet').classList.contains('hide'))return;
+        btn(c,c.querySelector('.lgMoveRow')||c.querySelector('.routineInputActions'),()=>{try{closeRoutineInputSheet();}catch(e){}startActivityTimer(rt.id);});},ms));}catch(e){console.warn(e);}
+    return r;});}catch(e){}
+  try{lgWrapAny('openCustomDailyCareNumericPopup',o=>function(id){const r=o.apply(this,arguments);
+    try{const sh=document.querySelector('#dailyCareNumericModal .lifeSheet');drop(sh);
+      const isQl=typeof qkOf==='function'&&qkOf(id)==='time'&&loadOneOffDefinitions().some(d=>d.id===id);
+      const today=(typeof activeDateKey==='undefined'||!activeDateKey||activeDateKey===getLocalDateKey(new Date()));
+      setTimeout(()=>{try{if(!isQl||window.__lgAddMin||!today)return;const t=qtGet();if(t)return;if(!(Number(dailyCareNumericValue(lifeLogKey(),id))>0))return;
+        btn(sh,sh.querySelector('.lgMoveRow')||sh.querySelector('.lifeActions'),()=>{try{closeCustomDailyCareNumericPopup();}catch(e){}qtSet({id,start:Date.now()});try{renderOneOffQuick();}catch(e){}});}catch(e){}},30);}catch(e){console.warn(e);}
+    return r;});}catch(e){}
+})();
+
+/* ===== 1217 누구랑이 여러 명이면 '홍길동·이영자' (구분은 ·) ===== */
+try{const F=mtFormat;mtFormat=function(){const o=F.apply(this,arguments);try{if(o&&o.left)o.left=o.left.replace(/with\s+(.+)$/,(m,a)=>'with '+a.split(/\s*[,，]\s*/).filter(Boolean).join('·'));}catch(e){}return o;};}catch(e){}

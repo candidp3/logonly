@@ -555,7 +555,7 @@ html #oneOffLogModal.lifeModal.lgMemoMode{align-items:center!important;padding:1
 /* 1217 이모티콘 아이콘: 체크해도 둘러싼 원 색은 그대로 */
 .lifeRoutine:has(.lifeCheck.done) .rIco:not(:has(svg)){background:var(--rc-soft)!important}
 /* 1217 오늘 기록 캡슐은 빼고 아래 '최근 7일'로 (프리타임 · 퀵로그) */
-.ftTodayLogs,#oneOffTodayLogs{display:none!important}
+.ftTodayLogs,.ftTodayLogs.ftPeek,#oneOffTodayLogs,#oneOffTodayLogs.ftPeek,#tdsMain .ftTodayLogs.ftPeek{display:none!important}
 /* 1217 퀵로그 타이머가 도는 중: 프리타임처럼 초록 테두리 · 깜빡이는 점 · 지난 시간 */
 .snackQuickBtn.qtRun,#tdsMain #quickLogBlock .snackQuickBtn.qtRun{position:relative;border-color:var(--rc-gs)!important;box-shadow:none}
 .snackQuickBtn.qtRun::after{content:"";position:absolute;left:9px;top:9px;width:6px;height:6px;border-radius:50%;background:var(--rc-gs);animation:timingPulse 1.4s ease-in-out infinite}
@@ -565,3 +565,11 @@ html #oneOffLogModal.lifeModal.lgMemoMode{align-items:center!important;padding:1
 .ftwR{display:flex;align-items:center;justify-content:flex-end;gap:.3em;min-width:0}
 .ftwR .ftwP{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}
 .ftwR .ftwT{flex:none;width:2.9em;text-align:right;font-variant-numeric:tabular-nums}
+/* 1217 '|'와 시각 사이 한 칸만 (시각은 모두 00:00 꼴이라 세로로 맞음) */
+.ftwR{gap:.25em!important}
+.ftwR .ftwT{width:auto!important;min-width:0}
+/* 1217 고치는 창의 타이머 이어서 */
+.lgTmGo{display:block;width:100%;margin:10px 0 2px;height:42px;border:1px solid #8fd1b5;border-radius:12px;background:var(--rc-gl);color:var(--rc-gs);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+/* 1217 퀵로그 타이머가 돌 때도 상자 크기 그대로 */
+#tdsMain #quickLogBlock .snackQuickBtn.qtRun{padding-top:.45rem!important;padding-bottom:.3rem!important;gap:.25rem!important}
+#tdsMain #quickLogBlock .snackQuickBtn.qtRun .qtTag{position:static;text-align:center;margin:0;line-height:14px;font-size:12px}

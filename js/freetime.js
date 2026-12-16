@@ -203,17 +203,17 @@
   const E=s=>escapeLife(String(s==null?'':s));
   const TOK=/⟪[a-z0-9_]+⟫\s*/g;
   const HM=/^\d{1,2}:\d{2}$/;
-  const hm=x=>{if(!x)return '';if(HM.test(String(x)))return String(x);const d=new Date(x);return isNaN(d)?'':fmtHM(d);};
+  const hm=x=>{if(!x)return '';if(HM.test(String(x)))return String(x).padStart(5,'0');const d=new Date(x);return isNaN(d)?'':fmtHM(d);};
   const dur=m=>{m=Number(m)||0;try{return typeof lgDurText==='function'?lgDurText(m):formatDurationMin(m);}catch(e){return formatDurationMin(m);}};
   /* 오른쪽 '장소 | 시각' 나누기 */
-  function split(right,fb){const ps=String(right||'').split(/\s*\|\s*/).map(s=>s.trim()).filter(Boolean);let T='';if(ps.length&&HM.test(ps[ps.length-1]))T=ps.pop();return {P:ps.join(' | '),T:T||fb||''};}
+  function split(right,fb){const ps=String(right||'').split(/\s*\|\s*/).map(s=>s.trim()).filter(Boolean);let T='';if(ps.length&&HM.test(ps[ps.length-1]))T=ps.pop().padStart(5,'0');return {P:ps.join(' | '),T:T||fb||''};}
   /* 기록 틀로 쓴 메모 한 줄 */
   function memo(tid,text,fb){
     const raw=String(text||'').trim();let t=null;try{t=tplGet(tid);}catch(e){}
     if(t&&t.m){try{const f=mtFormat(t,raw);const s=split(f.right,fb);return {L:f.left||raw,...s};}catch(e){}}
-    const ps=raw.split(/\s*\|\s*/).map(x=>x.trim()).filter(Boolean);let T='';if(ps.length>1&&HM.test(ps[ps.length-1]))T=ps.pop();
+    const ps=raw.split(/\s*\|\s*/).map(x=>x.trim()).filter(Boolean);let T='';if(ps.length>1&&HM.test(ps[ps.length-1]))T=ps.pop().padStart(5,'0');
     let i=ps.findIndex(x=>/(^|\s)with\s/.test(x));if(i<0)i=ps.length>1?ps.length-2:0;
-    return {L:ps.slice(0,i+1).join(' | '),P:ps.slice(i+1).join(' | '),T:T||fb||''};
+    return {L:ps.slice(0,i+1).join(' | ').replace(/with\s+(.+)$/,(m,a)=>'with '+a.split(/\s*[,，]\s*/).filter(Boolean).join('·')),P:ps.slice(i+1).join(' | '),T:T||fb||''};
   }
   const col=(n)=>{try{return qlColorByName(n)||'';}catch(e){return '';}};
   function freeRows(k,ids){
@@ -258,7 +258,7 @@
         m=/^openOneOffQuick\('([^']+)'\)$/.exec(tap);
         if(m){const id=m[1],d=defs.find(q=>q.id===id),qk=typeof qkOf==='function'?qkOf(id):'';
           if(qk==='range'&&window.lgRanges){const rg=lgRanges.get('ql',id,k);if(rg.length){rg.forEach(z=>push({L:dur(z.minutes),T:z.end||''}));return;}}
-          if(qk==='time'){push({L:dur(dailyCareNumericValue(k,id))});return;}
+          if(qk==='time'){push({L:dur(dailyCareNumericValue(k,id)),T:hm(window.lgQlTimeAt?lgQlTimeAt(id,k):'')});return;}
           if(d&&d.type==='numeric'&&window.lgNumMulti){const nl=lgNumMulti.list(k,id);if(nl.length){nl.forEach(e=>push({L:formatDailyCareNumber(e.v)+(d.unit||''),T:hm(e.at)}));return;}}}
       }catch(e){console.warn(e);}
       push({L:clean(x.t)});

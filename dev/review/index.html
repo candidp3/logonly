@@ -166,7 +166,7 @@ const WINS=[
   ['record','기록 입력창',true],['reMenu','기록 수정 버튼창 (다시 눌렀을 때)',true],['reEdit','기록 수정창',true],
   ['main','앱 화면 (오늘·달력·취미·기록·설정)',false]];
 const SPECIAL=[['sleep','수면','dc','수면'],['water','물','dc','물'],['protein','단백질','dc','단백질'],['snack','간식','ql','간식']];
-const MAINS=[['today','오늘'],['calendar','달력'],['books','취미'],['record','기록'],['backup','설정']];
+const MAINS=[['today','오늘'],['calendar','달력'],['sched','달력 · 일정'],['books','취미'],['record','기록'],['backup','설정']];
 const STATES=['미검토','수정 필요','최종 승인'];/* 설계 확정·검수 대기는 의견 상태로 자동 표시 (1215) */
 const SCLS={'수정 필요':'s1','설계 확정':'s2','검수 대기':'s3','최종 승인':'s4'};
 const $=id=>document.getElementById(id);
@@ -266,13 +266,25 @@ try{Object.defineProperty(window,'localStorage',{configurable:true,get:function(
 if(window.localStorage!==ls){window.__rvFail=1;document.write('<p style="padding:20px">테스트 저장소를 만들지 못해 앱을 열지 않았어요 (실제 데이터 보호).</p>');window.stop();return;}
 window.__rvLs=ls;window.__rvMap=lm;
 try{Object.defineProperty(navigator,'serviceWorker',{configurable:true,get:function(){return {register:function(){return Promise.resolve({})},getRegistrations:function(){return Promise.resolve([])},addEventListener:function(){},ready:new Promise(function(){}),controller:null}}});}catch(e){}
+/* 검수용 예시 일정 (폰 캘린더 대신 · 이 검수 화면 안에서만) */
+if(!window.LogonlyCal){(function(){var n=new Date();function at(dd,h,m){var d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+dd,h,m||0);return d.getTime();}
+function day(dd,len){var b=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()+dd);return [b,b+864e5*(len||1)];}
+var CALS=[{id:1,name:'내 캘린더',color:'#4f8cf0',account:'예시',visible:true},{id:2,name:'가족',color:'#e0796b',account:'예시',visible:true}];
+var a=day(3),t=day(10,3);
+var EV=[{id:101,cal:1,title:'치과 정기검진',begin:at(0,10),end:at(0,11),allDay:false,loc:'예시 치과'},{id:102,cal:1,title:'팀 회의',begin:at(1,14),end:at(1,15,30),allDay:false},
+ {id:103,cal:2,title:'가족 모임',begin:a[0],end:a[1],allDay:true},{id:104,cal:2,title:'여행',begin:t[0],end:t[1],allDay:true},
+ {id:105,cal:1,title:'운동 수업',begin:at(-2,19),end:at(-2,20),allDay:false},{id:106,cal:1,title:'운동 수업',begin:at(5,19),end:at(5,20),allDay:false}];
+EV.forEach(function(e){var c=CALS.filter(function(x){return x.id===e.cal})[0];e.color=c.color;});
+window.LogonlyCal={hasPerm:function(){return true},requestPerm:function(){},calendars:function(){return JSON.stringify(CALS)},
+ events:function(f,to){return JSON.stringify(EV.filter(function(e){return e.end>f&&e.begin<to}))},event:function(id){return JSON.stringify(EV.filter(function(e){return String(e.id)===String(id)})[0]||null)},
+ sync:function(){return true},add:function(){return false},update:function(){return false},remove:function(){return false},setAlarms:function(){return true},revoke:function(){}};})();}
 window.alert=function(m){try{parent.__rvDialog(window,'알림',m)}catch(e){}};
 window.confirm=function(m){try{parent.__rvDialog(window,'확인',m)}catch(e){}return true};
 window.prompt=function(m){try{parent.__rvDialog(window,'입력',m)}catch(e){}return null};
 })();`;
 }
 function frameHtml(){
-  const seed=Object.assign({},SEED,{themeMode_v1:UI.theme,fontSizeSetting_v1:UI.font});
+  const seed=Object.assign({lgCalLinked_v1:'1',lgCalUse_v1:'1'},SEED,{themeMode_v1:UI.theme,fontSizeSetting_v1:UI.font});
   const inj=`<base href="${APP}"><script>${shimScript(seed).replace(/<\/script/gi,'<\\/script')}<\/script>`;
   return APPHTML.replace(/<head[^>]*>/i,m=>m+inj);
 }
@@ -342,6 +354,7 @@ async function openScreen(c){
   if(w.__rvFail)throw new Error('테스트 저장소를 만들지 못했어요');
   if(w.localStorage!==w.__rvLs)throw new Error('저장소 분리 확인 실패: 화면을 열지 않았어요');
   const {win,menu}=c;
+  if(win==='main'&&c.key==='sched'){try{w.localStorage.setItem('lgCalMode_v1','sched');}catch(e){}w.lifeNavigate('calendar');await sleep(500);try{w.renderLifeCalendar&&w.renderLifeCalendar();}catch(e){}await sleep(300);return '하단 메뉴 달력 누름 · 일정 보기 (검수용 예시 일정)';}
   if(win==='main'){w.lifeNavigate(c.key);await sleep(500);return '하단 메뉴 '+c.label+' 누름 (lifeNavigate)';}
   if(win==='special'){
     const sp=SPECIAL.find(s=>s[0]===c.key);const el=sp[2]==='dc'?R.item('dc',sp[3]):[...w.document.querySelectorAll('#oneOffQuickRow .snackQuickBtn,.snackQuickBtn')].find(e=>e.textContent.includes(sp[3]));
