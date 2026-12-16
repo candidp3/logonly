@@ -545,3 +545,4 @@ html #oneOffLogModal.lifeModal.lgMemoMode{align-items:center!important;padding:1
 .calMealRow{grid-template-columns:minmax(42px,max-content) minmax(0,1fr) auto!important}
 .calMealRow .calMealLabel{max-width:6.5em;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--rc-line2,#d3ded8)}
 .ipDay{cursor:pointer}
+#dcMultiBox.hide{display:none!important}

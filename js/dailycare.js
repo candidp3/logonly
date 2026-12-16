@@ -551,6 +551,7 @@
   /* ---- 기록 지우기 (종류별) ---- */
   async function delRec(id){
     const k=K(),kind=kindOf(id);
+    try{if(kind==='num')nmSet(k,id,[]);}catch(e){}
     if(kind==='cum')return delCum(id);
     if(kind==='sleep'){try{sleepRecDel(k);}catch(e){}try{clearSleepSession();}catch(e){}}
     if(kind==='dur'||kind==='min'){try{clearDailyCareDurationSession(id);}catch(e){}}
@@ -567,6 +568,53 @@
     if(kind==='dur')return openCustomDailyCareDurationModal(id);
     if(kind==='cum')return cumWin(id);
   }
+  /* ---- 1216 숫자 여러 개: numMulti_v1 {항목 id: {날짜: [{v, at}]}} · 하루 값(카드·그래프)은 마지막 값 ---- */
+  const NMK='numMulti_v1';
+  function nmAll(){try{const v=JSON.parse(localStorage.getItem(NMK)||'{}');return v&&typeof v==='object'?v:{};}catch(e){return {};}}
+  function nmOk(id){const s=String(id);
+    if(s.startsWith('rl_')){const r=loadLifeRoutines().find(x=>'rl_'+x.id===s);return !!(r&&r.block==='free');}
+    if(s.startsWith('dm_'))return false;
+    try{const q=JSON.parse(localStorage.getItem(ONE_OFF_DEFS_KEY)||'[]');if(Array.isArray(q)&&q.some(x=>x&&x.id===s))return true;}catch(e){}
+    try{return !!(dailyCareDef(s)||{}).multi;}catch(e){return false;}}
+  function nmList(k,id){const cur=dailyCareNumericValue(k,id);const l=((nmAll()[id]||{})[k]);
+    if(Array.isArray(l)&&l.length){const c=l.map(x=>({...x}));if(cur!=null&&cur!==''&&Number(c[c.length-1].v)!==Number(cur))c[c.length-1].v=Number(cur);return c;}
+    return cur==null||cur===''?[]:[{v:Number(cur),at:null}];}
+  function nmSet(k,id,l){const a=nmAll();a[id]=a[id]&&typeof a[id]==='object'?a[id]:{};
+    if(l.length&&(l.length>1||l.some(x=>x.at)))a[id][k]=l;else delete a[id][k];if(!Object.keys(a[id]).length)delete a[id];
+    localStorage.setItem(NMK,JSON.stringify(a));
+    if(l.length)writeDailyCareMetricValue(k,id,Number(l[l.length-1].v));
+    else{const all=getDailyCareValues();if(all[k]){delete all[k][id];if(!Object.keys(all[k]).length)delete all[k];localStorage.setItem(DAILY_CARE_VALUES_KEY,JSON.stringify(all));}}
+    try{ltSync([k]);}catch(e){}}
+  window.lgNumMulti={ok:nmOk,list:nmList,set:nmSet};
+  function numSheet(id){
+    const k=K(),l=nmList(k,id);if(!l.length)return false;
+    let nm='',u='';try{const d0=dailyCareDef(id)||{};nm=String(d0.name||'').replace(/⟪[a-z0-9_]+⟫\s*/g,'').trim();u=d0.unit||'';}catch(e){}
+    if(String(id).startsWith('rl_')){try{const r=loadLifeRoutines().find(x=>'rl_'+x.id===id);if(r){nm=r.name;u=r.ltUnit||u;}}catch(e){}}
+    ic(id);
+    window.lgReSheet(nm,l.map((e,i)=>({txt:(e.at?fmtHM(new Date(e.at))+' · ':'')+fmt(e.v)+u,edit:()=>numWin(id,i)})),
+      ()=>{nmSet(k,id,[]);refresh();},[{label:'추가',run:()=>numWin(id,null)}],idx=>{nmSet(k,id,l.filter((x,i)=>!idx.includes(i)));refresh();});
+    return true;
+  }
+  window.lgNumSheet=numSheet;
+  function numWin(id,i){
+    const k=K(),l=nmList(k,id);window.__lgNumEdit={id,k,i};
+    if(window.lgReBypass)window.lgReBypass(()=>openCustomDailyCareNumericPopup(id));else openCustomDailyCareNumericPopup(id);
+    setTimeout(()=>{const inp=document.getElementById('dailyCareNumericPopupInput');if(inp)inp.value=i==null?'':String(l[i]?.v??'');
+      const h=document.getElementById('dailyCareNumericPopupHint');if(h&&i==null)h.textContent=`오늘 ${l.length}번째 기록이에요`;},0);
+  }
+  {const sv=saveCustomDailyCareNumericPopup;
+   saveCustomDailyCareNumericPopup=function(){
+     const id=dailyCareNumericPopupId,e=window.__lgNumEdit;
+     const raw=String(document.getElementById('dailyCareNumericPopupInput')?.value??'').trim(),v=Number(raw.replace(',','.'));
+     if(!e||e.id!==id){window.__lgNumEdit=null;
+       /* 처음 기록도 시각을 남겨 둠 (여러 개를 쓰는 항목만) */
+       let first=false;try{first=nmOk(id)&&!dailyCareNumericAddMode&&raw&&Number.isFinite(v)&&!nmList(activeDateKey,id).length;}catch(x){}
+       const k=activeDateKey,r=sv.apply(this,arguments);if(first)try{nmSet(k,id,[{v,at:new Date().toISOString()}]);}catch(x){}return r;}
+     if(!raw||!Number.isFinite(v))return;
+     const l=nmList(e.k,e.id);if(e.i==null)l.push({v:Math.max(0,v),at:new Date().toISOString()});else if(l[e.i])l[e.i].v=Math.max(0,v);
+     window.__lgNumEdit=null;nmSet(e.k,e.id,l);closeCustomDailyCareNumericPopup();refresh();
+   };
+   const cl=closeCustomDailyCareNumericPopup;closeCustomDailyCareNumericPopup=function(){window.__lgNumEdit=null;return cl.apply(this,arguments);};}
   function tap(id){
     const kind=kindOf(id);
     if(kind==='check'||kind==='memo'||kind==='other')return false;
@@ -575,7 +623,8 @@
     if(!hasRec(id)){
       if(kind==='min'){const d0=def(id);ic(id);showRoutineActionSheet(d0.name||'',[{label:'타이머 시작',kind:'primary',run:()=>{startCustomDailyCareDuration(id);try{appToast(`${d0.name} 타이머를 시작했어요`);}catch(e){}}},{label:'시간 직접 입력',run:()=>minWin(id)}]);return true;}
       recordWin(id);return true;}
-    if(kind==='dur'&&window.lgRangeSheet&&window.lgRangeSheet('dc',id))return true; /* 1216 시작~끝: 하루 여러 개 · 추가 */
+    /* 1216 규칙: 숫자(한 번 재기) 여러 개 — 프리타임 · 퀵로그 · '하루 여러 번 재기'를 켠 데일리케어 */
+    if(kind==='num'&&nmOk(id))return numSheet(id);
     const d=def(id);let txt=valTxt(id);
     if(kind==='cum'){const t=total(id,K()),tg=Number(d.target)||0;txt=`${fmt(t)}${tg?' / '+fmt(tg):''}${d.unit||''}`;}
     if(kind==='num'){const v=dailyCareNumericValue(K(),id);if(v!=null)txt=fmt(v)+(d.unit||'');}
