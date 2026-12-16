@@ -1963,3 +1963,67 @@ try{const al=rmAllowed;rmAllowed=function(cat,m,s){
       activeDateKey=(keep&&keep!==k)?keep:today;refresh();},300);
   },true);
 })();
+
+/* ===== 1216 저장 합치기 4단계: 시작~끝 기록을 하루에 여러 개 (일상 루틴·프리타임·퀵로그·데일리케어)
+   - 기록이 있으면 다시 눌렀을 때 [기록 목록] · 추가 · 기록 삭제(여러 개면 골라서) · 닫기
+   - 저장: 첫 기록은 지금 자리 그대로, 둘째부터는 같은 기록 안의 목록(ranges / more / list)에 · 시간 합계는 모두 더한 값 ===== */
+(function(){
+  const span=(a,b)=>{try{return lgRangeSpan(a,b);}catch(e){const t=x=>{const[h,m]=String(x).split(':').map(Number);return h*60+m;};let d=t(b)-t(a);if(d<0)d+=1440;return d;}};
+  const norm=v=>({start:v.start,end:v.end,minutes:Number(v.minutes)>0?Number(v.minutes):span(v.start,v.end)});
+  const sum=l=>l.reduce((a,x)=>a+(Number(x.minutes)||0),0);
+  const K=()=>(typeof activeDateKey!=='undefined'&&activeDateKey)?activeDateKey:lifeLogKey();
+  const RG={
+    get(m,id,k){
+      if(m==='rt'){const x=(loadLifeLogs()[k]||[]).find(l=>l&&l.routineId===id);if(!x)return [];
+        if(Array.isArray(x.ranges)&&x.ranges.length)return x.ranges.map(norm);
+        const g=/^(\d\d:\d\d)~(\d\d:\d\d)/.exec(x.memo||'');return g?[norm({start:g[1],end:g[2],minutes:Number(x.duration)||0})]:[];}
+      if(m==='ql'){const e=((qrAll()[id]||{})[k]);if(!e||!e.start)return [];return [norm({start:e.start,end:e.end,minutes:Array.isArray(e.more)&&e.more.length?0:Number(dailyCareNumericValue(k,id))||0})].concat((e.more||[]).map(norm));}
+      if(m==='dc'){const v=readDailyCareMetricValue(k,id);if(!v||typeof v!=='object')return [];
+        if(Array.isArray(v.list)&&v.list.length)return v.list.map(norm);return v.start&&v.end?[norm({start:v.start,end:v.end,minutes:Number(v.minutes)||0})]:[];}
+      return [];
+    },
+    set(m,id,k,l){
+      l=l.map(norm);
+      if(m==='rt'){const all=loadLifeLogs(),arr=Array.isArray(all[k])?all[k]:[],i=arr.findIndex(x=>x&&x.routineId===id);
+        if(!l.length){if(i>=0)arr.splice(i,1);}
+        else{const row={routineId:id,completed:true,value:null,duration:sum(l),memo:`${l[0].start}~${l[0].end}`,loggedAt:new Date().toISOString()};
+          const nx=i>=0?{...arr[i],...row}:row;if(l.length>1)nx.ranges=l;else delete nx.ranges;if(i>=0)arr[i]=nx;else arr.push(nx);}
+        if(arr.length)all[k]=arr;else delete all[k];saveLifeLogs(all);return;}
+      if(m==='ql'){const map=qrAll();map[id]=map[id]||{};
+        if(!l.length){delete map[id][k];const all=getDailyCareValues();if(all[k]){delete all[k][id];if(!Object.keys(all[k]).length)delete all[k];localStorage.setItem(DAILY_CARE_VALUES_KEY,JSON.stringify(all));}}
+        else{map[id][k]={start:l[0].start,end:l[0].end};if(l.length>1)map[id][k].more=l.slice(1);writeDailyCareMetricValue(k,id,sum(l));}
+        try{localStorage.setItem('qlRange_v1',JSON.stringify(map));}catch(e){}return;}
+      if(m==='dc'){
+        if(!l.length){const all=getDailyCareValues();if(all[k]){delete all[k][id];if(!Object.keys(all[k]).length)delete all[k];localStorage.setItem(DAILY_CARE_VALUES_KEY,JSON.stringify(all));}return;}
+        const old=readDailyCareMetricValue(k,id),keep=old&&typeof old==='object'&&l.length===1&&old.start===l[0].start&&old.end===l[0].end;
+        const v={start:l[0].start,end:l[0].end,minutes:sum(l)};if(keep){if(old.startAt)v.startAt=old.startAt;if(old.endAt)v.endAt=old.endAt;}if(l.length>1)v.list=l;
+        writeDailyCareMetricValue(k,id,v);}
+    }
+  };
+  window.lgRanges=RG;
+  function refresh(){['renderLifeGuide','renderCustomDailyCare','renderDailyCareDashboard','renderOneOffQuick','renderLifeCalendar','renderRecordDashboard'].forEach(f=>{try{if(typeof window[f]==='function')window[f]();}catch(e){}});}
+  function meta(m,id){
+    if(m==='rt'){const r=loadLifeRoutines().find(x=>x.id===id)||{};return {name:r.name||'',opt:{id,sl:r.rsl||'',el:r.rel||'',gs:r.rgs,ge:r.rge,goal:Number(r.target)>0?Number(r.target):0}};}
+    if(m==='ql'){const d=loadOneOffDefinitions().find(x=>x.id===id)||{};return {name:d.name||'',opt:undefined};}
+    const d=normalizeDailyCareDefinition(dailyCareDef(id)||{});return {name:d.name||'',opt:{sl:d.durationStartLabel||'시작',el:d.durationEndLabel||'끝',goal:Number(d.durationGoalMinutes)||0,noDel:true}};
+  }
+  function sheet(m,id){
+    const k=K(),l=RG.get(m,id,k);if(!l.length)return false;
+    const {name,opt}=meta(m,id);const D=x=>{try{return lgDurText(x);}catch(e){return x+'분';}};
+    const save=nl=>{RG.set(m,id,k,nl);refresh();};
+    lgReSheet(name,l.map((r,i)=>({txt:`${r.start}~${r.end} · ${D(r.minutes)}`,edit:()=>rmRangeOpen(name,{start:r.start,end:r.end},v=>{const nl=l.slice();if(v)nl[i]=norm(v);else nl.splice(i,1);save(nl);},opt)})),
+      ()=>save([]),
+      [{label:'추가',run:()=>rmRangeOpen(name,null,v=>{if(!v)return;save(l.concat([norm(v)]));},opt)}],
+      idx=>save(l.filter((x,i)=>!idx.includes(i))));
+    return true;
+  }
+  window.lgRangeSheet=sheet;
+  /* 함수는 감싸지 않음(감싸면 다른 창 순서가 바뀜): 카드를 누를 때 먼저 확인해서 기록 목록 창을 띄움 */
+  document.addEventListener('click',e=>{
+    if(window.__lgDayRe)return;const el=e.target.closest&&e.target.closest('[onclick]');if(!el)return;const oc=el.getAttribute('onclick')||'';
+    let m=/handleRoutineRowTap\([^,]*,\s*'([^']+)'\)/.exec(oc),ok=false;
+    try{if(m){const r=loadLifeRoutines().find(x=>x.id===m[1]);if(r&&r.range)ok=sheet('rt',m[1]);}
+      else{m=/openOneOffQuick\('([^']+)'\)/.exec(oc);if(m&&typeof qkOf==='function'&&qkOf(m[1])==='range')ok=sheet('ql',m[1]);}}catch(x){console.warn(x);}
+    if(ok){e.stopPropagation();e.preventDefault();}
+  },true);
+})();

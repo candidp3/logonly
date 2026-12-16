@@ -575,6 +575,7 @@
     if(!hasRec(id)){
       if(kind==='min'){const d0=def(id);ic(id);showRoutineActionSheet(d0.name||'',[{label:'타이머 시작',kind:'primary',run:()=>{startCustomDailyCareDuration(id);try{appToast(`${d0.name} 타이머를 시작했어요`);}catch(e){}}},{label:'시간 직접 입력',run:()=>minWin(id)}]);return true;}
       recordWin(id);return true;}
+    if(kind==='dur'&&window.lgRangeSheet&&window.lgRangeSheet('dc',id))return true; /* 1216 시작~끝: 하루 여러 개 · 추가 */
     const d=def(id);let txt=valTxt(id);
     if(kind==='cum'){const t=total(id,K()),tg=Number(d.target)||0;txt=`${fmt(t)}${tg?' / '+fmt(tg):''}${d.unit||''}`;}
     if(kind==='num'){const v=dailyCareNumericValue(K(),id);if(v!=null)txt=fmt(v)+(d.unit||'');}
