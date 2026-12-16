@@ -65,11 +65,22 @@
     const r4=document.createElement('div');r4.className='rasL4';r4.appendChild(c);box.appendChild(r4);
     box.classList.add('rasU','rasOne','rasV2');card.classList.add('rasUCard');
   }
+  /* 1217 ··· 창 제목 앞 원: 그 항목 아이콘을 원 안에 (빈 원 X) */
+  function menuIcon(raw,name,fb){[0,60,200,450].forEach(ms=>setTimeout(()=>menuIcon1(raw,name,fb),ms));}
+  function menuIcon1(raw,name,fb){
+    try{if(document.getElementById('routineActionSheet')?.classList.contains('hide'))return;const ic=document.querySelector('#routineActionSheet .ipIc');if(!ic)return;
+      let v=String(raw||'').trim();if(!v){let g='';try{g=swIco(name,fb);}catch(e){}v=g?`⟪${g}⟫`:'';}
+      const m=/^⟪([a-z0-9_]+)⟫$/.exec(v);
+      if(m&&APP_ICON_MAP[m[1]])ic.innerHTML=`<span class="appIco" role="img" aria-label="${APP_ICON_MAP[m[1]][1]}">${appIconSvg(m[1])}</span>`;else ic.textContent=v;
+      ic.dataset.lgIc=v;ic.classList.remove('hide','lgIcEmpty');}catch(e){console.warn(e);}
+  }
+  window.lgMenuIcon=menuIcon;
+  const rtIcon=r=>r&&(r.icon||(r.ic?`⟪${r.ic}⟫`:''));
   const fm=ftItemMenu;
-  ftItemMenu=function(id){const r=fm.apply(this,arguments);try{menuTidy();}catch(e){console.warn(e);}return r;};
+  ftItemMenu=function(id){const r=fm.apply(this,arguments);try{menuTidy();const x=loadLifeRoutines().find(q=>q.id===id);if(x)menuIcon(rtIcon(x),x.name,'cup');}catch(e){console.warn(e);}return r;};
   /* 퀵로그 ··· 창도 같게 (1203-5) */
   const qm=qlItemMenu;
-  qlItemMenu=function(id){const r=qm.apply(this,arguments);try{menuTidy();}catch(e){console.warn(e);}return r;};
+  qlItemMenu=function(id){const r=qm.apply(this,arguments);try{menuTidy();const d=loadOneOffDefinitions().find(q=>q.id===id);if(d)menuIcon(d.icon,d.name,'pencil');}catch(e){console.warn(e);}return r;};
   /* 1203-4 일상 루틴 ··· : 바로 편집 창 대신 같은 창 먼저 [항목 편집] / 숨기기 · 항목 삭제 / 닫기
      숨기기 = 설정 › 루틴 관리의 '숨김'(쉬는 루틴)으로 */
   window.lgRoutineMenu=function(id){
@@ -79,7 +90,7 @@
       {label:'숨기기',run:()=>{setRoutineEnabledFromManager(id,false);appToast(`${r.name}을(를) 숨겼어요 · 설정 › 루틴 관리 › 숨김에서 다시 보이기`);}},
       {label:'항목 삭제',kind:'danger',run:()=>deleteRoutineFromManager(id)}
     ]);
-    try{menuTidy();}catch(e){console.warn(e);}
+    try{menuTidy();menuIcon(rtIcon(r),r.name,'checkc');}catch(e){console.warn(e);}
   };
 })();
 
@@ -94,6 +105,11 @@
       let col='';try{col=ftDotHex(ftColorById(r.id))||'';}catch(e){}
       const tap=r.type==='check'?'':`tdsEditFree('${k}','${r.id}')`;
       /* 숫자 · 단계(연결 기록)는 값만 (메모 칸에 값이 들어 있음) — '했어요' 없이 (1203-7) */
+      /* 1216 숫자·단계(여러 개): 기록마다 한 줄 · 왼쪽 값(단위) / 오른쪽 기록 시각 */
+      try{const hm=x=>{if(!x)return '';const d=new Date(x);return isNaN(d)?'':fmtHM(d);};
+        if(r.lt==='numeric'&&window.lgNumMulti){const nl=lgNumMulti.list(k,'rl_'+r.id);if(nl.length){nl.forEach(e=>out.push({col,n:r.name,L:formatDailyCareNumber(e.v)+(r.ltUnit||''),R:hm(e.at),tap}));return;}}
+        if(r.lt==='mood'){const ml=oneOffLogsOn(k,'rl_'+r.id);if(ml.length){ml.forEach(o=>out.push({col,n:r.name,L:[MOOD_LABELS[o.x.value]||'',o.x.memo||''].filter(Boolean).join(' · '),R:o.x.time||'',tap}));return;}}
+      }catch(x){}
       const v=r.lt?'':(r.type==='check'?'했어요':ftVal(r,l)),ents=freeLogEntries(l),t=tplGet(r.id);
       const isRead=r.id==='free_read'||r.name==='독서',books=isRead&&Array.isArray(rd[k])?rd[k].filter(x=>x&&Number(x.minutes)>0):[];
       if(books.length){let sum=0;books.forEach(b=>{sum+=Number(b.minutes)||0;out.push({col,n:r.name,L:[formatDurationMin(Number(b.minutes)||0),readingTitleOf(b.bookId)].filter(Boolean).join(' · '),R:'',tap});});
@@ -142,11 +158,22 @@
     try{
       if(id!=='quicklog')return r;const box=document.getElementById('tdsExtra');if(!box)return r;
       const base=tdsBase||lifeLogKey();let h='';
-      for(let i=0;i<7;i++){const k=periodAddDays(base,-i),it=quickLogItems(k,false);if(!it.length)continue;
+      const hm=x=>{if(!x)return '';const d=new Date(x);return isNaN(d)?'':fmtHM(d);};
+      const expand=(k,list)=>{const out=[];list.forEach(x=>{
+        try{const m=/^openOneOffQuick\('([^']+)'\)$/.exec(x.c||'');const d=m&&loadOneOffDefinitions().find(q=>q.id===m[1]);
+          if(d&&d.type==='numeric'&&window.lgNumMulti){const nl=lgNumMulti.list(k,d.id);if(nl.length&&nl.some(e=>e.at)){nl.forEach(e=>out.push({...x,t:formatDailyCareNumber(e.v)+(d.unit||''),R:hm(e.at)}));return;}}
+          const mo=/^openOneOffLog\('([^']+)',(\d+),'([^']+)'\)$/.exec(x.c||'');if(mo){const lg=(loadOneOffLogs()[mo[3]]||[])[+mo[2]];if(lg&&lg.kind==='mood'){out.push({...x,R:lg.time||''});return;}}}catch(e){}
+        out.push(x);});return out;};
+      for(let i=0;i<7;i++){const k=periodAddDays(base,-i),it=expand(k,quickLogItems(k,false));if(!it.length)continue;
         h+=`<div class="ftwDay"><div class="ftwH"><b>${tdsDayLabel(k)}</b><em>${it.length}개</em></div>${it.map(x=>{const nm=String(x.n||'').replace(TOK,'').trim(),c=col(nm);
           /* 1216 메모(기록 틀)는 프리타임과 같은 모양: 왼쪽 내용 · 추가 칸 with 누구랑 / 오른쪽 장소 | 시간 */
-          let L=clean(x.t),R='';try{const m=/^openOneOffLog\('([^']+)',(\d+),'([^']+)'\)$/.exec(x.c||'');if(m){const lg=(loadOneOffLogs()[m[3]]||[])[+m[2]],t=tplGet(m[1]);
-            if(lg&&t&&t.m&&String(lg.memo||'').trim()){const f=mtFormat(t,String(lg.memo));L=f.left||L;R=f.right||'';}}}catch(e){}
+          let L=clean(x.t),R=x.R||'';try{const m=/^openOneOffLog\('([^']+)',(\d+),'([^']+)'\)$/.exec(x.c||'');if(m){const lg=(loadOneOffLogs()[m[3]]||[])[+m[2]],t=tplGet(m[1]);
+            if(lg&&t&&t.m&&String(lg.memo||'').trim()){const f=mtFormat(t,String(lg.memo));L=f.left||L;R=f.right||'';}}
+            /* 식사 기록(간식 등)도 같은 모양: 오른쪽 장소 | 시각 */
+            const sm=/^openSnackRecord\('([^']+)',(\d+)\)$/.exec(x.c||'');if(sm){const row=(loadSnackRecords()[sm[1]]||[])[+sm[2]];const d=row&&(loadOneOffDefinitions().find(q=>q.name===(row.label||snackBtn().name))||(!row.label&&snackBtn()));const t=d&&tplGet(d.id);
+              if(row){let f=null;if(t&&t.m&&String(row.text||'').trim()){try{f=mtFormat(t,String(row.text));}catch(e){}}
+                if(f){L=f.left||L;R=f.right||'';}else{const ps=String(row.text||'').split(' | ').map(x=>x.trim());L=ps.shift()||L;R=ps.filter(Boolean).join(' | ');}
+                const tm=String(row.time||'').trim();if(tm&&!R.includes(tm))R=[R,tm].filter(Boolean).join(' | ');}}}catch(e){}
           const inner=`<i style="${c?`background:${c}`:''}"></i><span class="ftwN">${E(nm)}</span><span class="ftwL">${E(L)}</span><span class="ftwR">${E(R)}</span>`;
           return x.c?`<button type="button" class="ftwRow" onclick="${E(x.c)}">${inner}</button>`:`<div class="ftwRow">${inner}</div>`;}).join('')}</div>`;}
       if(h){const head=box.querySelector('.tdsSecT');box.innerHTML=(head?head.outerHTML:'<div class="tdsSecT">최근 7일</div>')+h;}

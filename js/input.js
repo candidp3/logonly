@@ -2060,3 +2060,44 @@ try{const al=rmAllowed;rmAllowed=function(cat,m,s){
       if(i!=null&&i>=0&&!!defs[i].multi!==on){if(on)defs[i].multi=true;else delete defs[i].multi;saveDailyCareDefinitions(defs);}}catch(e){console.warn(e);}
     return r;});}catch(e){}
 })();
+
+/* ===== 1217 누적 기록(숫자 · 더해 가기)은 데일리케어에서만
+   - 일상 루틴 · 프리타임 · 퀵로그에서는 고를 수 없음 (편집 중인 항목도)
+   - 이미 있던 누적 항목은 처음 열 때 '한 번 재기'로 바꾸고 그날 합계를 값으로 옮김 ===== */
+try{const al=rmAllowed;rmAllowed=function(cat,m,s){if(cat!=='dc'&&m==='num'&&s==='add')return false;return al.apply(this,arguments);};}catch(e){}
+try{const mt=rmMount;rmMount=function(box,cat){const r=mt.apply(this,arguments);
+  try{if(RMS&&cat!=='dc'&&RMS.m==='num'&&RMS.s==='add'){RMS.s='once';rmApply();}}catch(e){console.warn(e);}return r;};}catch(e){}
+(function lgCountToNumV1(){
+  const FLAG='lgCountToNumV1';
+  try{if(localStorage.getItem(FLAG))return;
+    const DK='dailyCareValues_v1';let dv={};try{dv=JSON.parse(localStorage.getItem(DK)||'{}')||{};}catch(e){dv={};}
+    let dvCh=false;const keys=new Set();
+    /* 일상 루틴 · 프리타임 */
+    const rs=loadLifeRoutines(),cs=rs.filter(r=>r&&r.type==='count');
+    if(cs.length){
+      const all=loadLifeLogs();
+      cs.forEach(r=>{r.type='check';r.lt='numeric';r.ltUnit=String(r.unit||'');
+        Object.keys(all).forEach(k=>{(Array.isArray(all[k])?all[k]:[]).forEach(l=>{if(!l||l.routineId!==r.id)return;const v=Number(l.value);
+          if(isFinite(v)&&v>0){(dv[k]=dv[k]||{})['rl_'+r.id]=v;dvCh=true;keys.add(k);}
+          l.value=null;l.linked=true;});});});
+      saveLifeRoutines(rs);saveLifeLogs(all);
+    }
+    /* 퀵로그 */
+    let qd=[];try{qd=JSON.parse(localStorage.getItem(ONE_OFF_DEFS_KEY)||'[]')||[];}catch(e){qd=[];}
+    const qc=qd.filter(d=>d&&d.type==='count'&&!String(d.id).startsWith('rl_'));
+    if(qc.length){
+      const ol=JSON.parse(localStorage.getItem('oneOffLogs_v1')||'{}')||{};
+      qc.forEach(d=>{d.type='numeric';
+        Object.keys(ol).forEach(k=>{const a=Array.isArray(ol[k])?ol[k]:[];let sum=0,hit=false;
+          ol[k]=a.filter(x=>{if(x&&x.defId===d.id&&!x.mealRec){hit=true;sum+=Number(x.value)||Number(x.count)||0;return false;}return true;});
+          if(hit&&sum>0){(dv[k]=dv[k]||{})[d.id]=sum;dvCh=true;}});});
+      localStorage.setItem(ONE_OFF_DEFS_KEY,JSON.stringify(qd));localStorage.setItem('oneOffLogs_v1',JSON.stringify(ol));
+    }
+    if(dvCh)localStorage.setItem(DK,JSON.stringify(dv));
+    cs.forEach(r=>{try{ltEnsureDef(r);}catch(e){}});
+    if(qc.length){try{syncOneOffNumericDefs();}catch(e){}}
+    if(keys.size){try{ltSync([...keys]);}catch(e){}}
+    localStorage.setItem(FLAG,'1');
+    if(cs.length||qc.length){try{renderLifeRoutines&&renderLifeRoutines();}catch(e){}}
+  }catch(e){console.warn('lgCountToNumV1',e);}
+})();

@@ -514,7 +514,7 @@
     const k=K();let cur=Number(dailyCareNumericValue(k,id))||0;
     const L=typeof LG_MOOD_LABEL!=='undefined'?LG_MOOD_LABEL:MOOD_LABELS;
     const w=smallWin('lgDcMood',id,`<div class="lgMoodPick lgDcMoodPick">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${cur===n?'on':''}"><span>${appIconSvg('mood'+n)}</span><small>${E(L[n])}</small></button>`).join('')}</div>
-      <div class="lifeField lgCwMemo"><label>메모 <span class="fieldHint">선택</span></label><textarea rows="2" maxlength="300">${E(dcMemoGet(k,id))}</textarea></div>`,
+      <div class="lifeField lgCwMemo"><label>메모 <span class="fieldHint">선택</span></label><textarea class="olMemoSm" rows="1" maxlength="300">${E(dcMemoGet(k,id))}</textarea></div>`,
       w=>{if(!cur)return false;writeDailyCareMetricValue(k,id,cur);dcMemoSet(k,id,w.querySelector('.lgCwMemo textarea').value);});
     w.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{cur=+b.dataset.n;w.querySelectorAll('[data-n]').forEach(x=>x.classList.toggle('on',x===b));});
   }
