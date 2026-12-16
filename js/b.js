@@ -2927,7 +2927,7 @@ function dcNoteHTML(k,has,what){
 }
 let dcSleepAuto=null;
 function dcSleepRecordOf(k){
-  try{const s=getStateForKey(k);if(s&&s.sleepStartAt&&s.sleepEndAt)return {start:fmtHM(new Date(s.sleepStartAt)),end:fmtHM(new Date(s.sleepEndAt))};}catch(e){}
+  try{const s=sleepRecOf(k);if(s)return {start:fmtHM(new Date(s.startAt)),end:fmtHM(new Date(s.endAt))};}catch(e){}
   return null;
 }
 (function(){

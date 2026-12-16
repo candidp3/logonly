@@ -6,11 +6,11 @@
 (function(){
   const adj=adjustDailyCareForDate;
   adjustDailyCareForDate=function(dateKey,id,delta){
-    if(id==='water'){delta=Number(delta)||0;if(!delta)return;const s=getStateForKey(dateKey);s.waterMl=Math.max(0,Math.round(((Number(s.waterMl)||0)+delta)*100)/100);saveStateForKey(dateKey,s);if(dateKey===activeDateKey)state=s;return;}
     return adj.apply(this,arguments);
   };
   function waterFix(){
-    try{if(localStorage.getItem('lg_dc_water_fix_v1'))return false;
+    try{return false; /* 1216: 물은 dailyCareValues_v1 에 저장 (예전 반대 방향 옮기기 꺼 둠) */
+      if(localStorage.getItem('lg_dc_water_fix_v1'))return false;
       const all=getDailyCareValues();let ch=false;
       Object.keys(all).forEach(k=>{const row=all[k];if(!row||typeof row!=='object'||!Object.prototype.hasOwnProperty.call(row,'water'))return;
         const s=getStateForKey(k);s.waterMl=Math.max(0,(Number(s.waterMl)||0)+mealTotalFor(k,'water'));saveStateForKey(k,s);if(k===activeDateKey)state=s;delete row.water;ch=true;});
@@ -38,12 +38,9 @@
 (function(){
   const fmt=v=>{try{return formatDailyCareNumber(v);}catch(e){return String(v);}};
   function total(id,k){
-    if(id==='protein')return Number(getStateForKey(k).proteinG)||0;
-    if(id==='water')return Number(getStateForKey(k).waterMl)||0;
     const v=dailyCareNumericValue(k,id);return v==null?0:Number(v)||0;
   }
   function setTotal(id,k,v){
-    if(id==='protein'||id==='water'){const s=getStateForKey(k);s[id==='protein'?'proteinG':'waterMl']=Math.max(0,v||0);saveStateForKey(k,s);if(k===activeDateKey)state=s;return;}
     const all=getDailyCareValues();all[k]=all[k]&&typeof all[k]==='object'?all[k]:{};if(v==null)delete all[k][id];else all[k][id]=v;localStorage.setItem(DAILY_CARE_VALUES_KEY,JSON.stringify(all));
   }
   const refresh=()=>{['renderCustomDailyCare','renderDailyCareDashboard','render','renderLifeGuide'].forEach(f=>{try{if(typeof window[f]==='function')window[f]();}catch(e){}});};
@@ -421,7 +418,6 @@
   const total=(id,k)=>{try{return lgDcTotal(id,k);}catch(e){return 0;}};
   const mealPart=(k,id)=>{try{return mealLinkedIds().includes(id)?mealTotalFor(k,id):0;}catch(e){return 0;}};
   function setTotal(id,k,v){
-    if(id==='protein'||id==='water'){const s=getStateForKey(k);s[id==='protein'?'proteinG':'waterMl']=Math.max(0,v||0);saveStateForKey(k,s);if(k===activeDateKey)state=s;return;}
     const all=getDailyCareValues();all[k]=all[k]&&typeof all[k]==='object'?all[k]:{};if(v==null)delete all[k][id];else all[k][id]=Math.max(0,v);localStorage.setItem(DAILY_CARE_VALUES_KEY,JSON.stringify(all));
   }
   /* 식사 기록 줄: 식사(간식 포함) 기록마다 시간 · 이름 · 수치 */
@@ -538,7 +534,7 @@
   /* 수면 = 구간 기록: 다른 구간 기록과 같은 창 (취침 ~ 기상) */
   function sleepWin(){
     const k=K();ic('sleep');let cur=null;
-    try{const st=getStateForKey(k);const hm=x=>{const d=new Date(x);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};if(st.sleepStartAt&&st.sleepEndAt)cur={start:hm(st.sleepStartAt),end:hm(st.sleepEndAt)};}catch(e){}
+    try{const st=sleepRecOf(k);if(st)cur={start:fmtHM(new Date(st.startAt)),end:fmtHM(new Date(st.endAt))};}catch(e){}
     let goal=0;try{const d=normalizeDailyCareDefinition(dailyCareDef('sleep'));goal=Number(d.durationGoalMinutes)||(Number(d.target)>0?Number(d.target)*60:0);}catch(e){}
     rmRangeOpen(def('sleep').name||'수면',cur,v=>{if(!v)return;
       const $=x=>document.getElementById(x);if(!$('sleepManualRecordDate'))return;
@@ -556,7 +552,7 @@
   async function delRec(id){
     const k=K(),kind=kindOf(id);
     if(kind==='cum')return delCum(id);
-    if(kind==='sleep'){try{const s=getStateForKey(k);['sleepStartAt','sleepEndAt','sleepMinutes'].forEach(x=>delete s[x]);saveStateForKey(k,s);if(k===activeDateKey)state=s;}catch(e){}try{clearSleepSession();}catch(e){}}
+    if(kind==='sleep'){try{sleepRecDel(k);}catch(e){}try{clearSleepSession();}catch(e){}}
     if(kind==='dur'||kind==='min'){try{clearDailyCareDurationSession(id);}catch(e){}}
     const all=getDailyCareValues();if(all[k]){delete all[k][id];if(!Object.keys(all[k]).length)delete all[k];localStorage.setItem(DAILY_CARE_VALUES_KEY,JSON.stringify(all));}
     try{dcMemoSet(k,id,'');}catch(e){}
@@ -583,7 +579,7 @@
     if(kind==='cum'){const t=total(id,K()),tg=Number(d.target)||0;txt=`${fmt(t)}${tg?' / '+fmt(tg):''}${d.unit||''}`;}
     if(kind==='num'){const v=dailyCareNumericValue(K(),id);if(v!=null)txt=fmt(v)+(d.unit||'');}
     if(kind==='mood'){const v=Number(dailyCareNumericValue(K(),id));const L=typeof LG_MOOD_LABEL!=='undefined'?LG_MOOD_LABEL:MOOD_LABELS;if(v)txt=L[v]||txt;const mm=dcMemoGet(K(),id);if(mm)txt+=' | '+mm;}
-    if(kind==='sleep'){try{const st=getStateForKey(K());const hm=x=>{const d=new Date(x);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};if(st.sleepStartAt&&st.sleepEndAt)txt=`${hm(st.sleepStartAt)}~${hm(st.sleepEndAt)} · ${lgDurText(Number(st.sleepMinutes)||0)}`;}catch(e){}}
+    if(kind==='sleep'){try{const st=sleepRecOf(K());if(st)txt=`${fmtHM(new Date(st.startAt))}~${fmtHM(new Date(st.endAt))} · ${lgDurText(Number(st.minutes)||0)}`;}catch(e){}}
     if(kind==='min'||kind==='dur'){const r=readDailyCareMetricValue(K(),id);if(r&&typeof r==='object'){const m=Number(r.minutes)||0;txt=(r.start&&r.end&&kind==='dur'?`${r.start}~${r.end} · `:'')+(m?((typeof lgDurText==='function')?lgDurText(m):formatDurationMin(m)):'');}}
     ic(id);
     if(kind==='min'&&txt&&K()===getLocalDateKey(new Date()))txt='오늘 '+txt;
@@ -650,7 +646,7 @@
     let has=false;try{has=dcHasRecord(id,c);}catch(e){}
     let val='',goal='';const tg=Number(d.target)||0;
     if(id==='sleep'||d.type==='duration'){
-      let m=0;if(id==='sleep'){try{m=Number(getStateForKey(k).sleepMinutes)||0;}catch(e){}}else{const r=readDailyCareMetricValue(k,id);m=r&&typeof r==='object'?Number(r.minutes)||0:Number(r)||0;}
+      let m=0;if(id==='sleep'){try{m=Number((sleepRecOf(k)||{}).minutes)||0;}catch(e){}}else{const r=readDailyCareMetricValue(k,id);m=r&&typeof r==='object'?Number(r.minutes)||0:Number(r)||0;}
       if(m)val=dur(m);const gm=Number(d.durationGoalMinutes)||(id==='sleep'&&tg?tg*60:0);goal=gm?'목표 '+dur(gm):(c.querySelector('.dcGoal')?.textContent||'');
       if(!m)has=false;
     }else if(d.special==='check'){val='했어요';}
