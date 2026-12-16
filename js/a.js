@@ -1508,7 +1508,7 @@ function renderBackupStatus(){
 }
 
 function recordResetKeys(){
-  return [LIFE_LOGS_KEY,DAILY_NOTES_KEY,'oneOffLogs_v1','dailyPhotos_v1','periodLogs_v1',READING_LOGS_KEY,ACTIVITY_TIMER_KEY,FAST_SESSION_KEY,SLEEP_SESSION_KEY];
+  return [LIFE_LOGS_KEY,DAILY_NOTES_KEY,'oneOffLogs_v1','dailyCareValues_v1','snackRecords_v1','dailyPhotos_v1','periodLogs_v1',READING_LOGS_KEY,ACTIVITY_TIMER_KEY,FAST_SESSION_KEY,SLEEP_SESSION_KEY];
 }
 
 async function resetRecordData(){
@@ -3444,8 +3444,30 @@ function renderActivityTimerBanner(){
   }
 }
 const SNACK_RECORDS_KEY="snackRecords_v1";
-function loadSnackRecords(){try{return JSON.parse(localStorage.getItem(SNACK_RECORDS_KEY)||"{}")||{};}catch(e){return {};}}
-function saveSnackRecords(v){localStorage.setItem(SNACK_RECORDS_KEY,JSON.stringify(v));}
+/* ===== 1216 저장 합치기 3단계: 간식·식사 기록도 퀵로그 기록(oneOffLogs_v1)에 함께 저장 (mealRec:1)
+   loadOneOffLogs()는 식사 기록을 빼고, loadSnackRecords()는 식사 기록만 예전 모양({label,text,...})으로 돌려줌 ===== */
+function lgOlRaw(){try{const v=JSON.parse(localStorage.getItem('oneOffLogs_v1')||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(e){return {};}}
+function lgOlWrite(v){try{localStorage.setItem('oneOffLogs_v1',JSON.stringify(v));return true;}catch(e){try{appAlert('저장 공간이 부족해요. 백업 후 오래된 기록을 정리해 주세요.');}catch(x){}return false;}}
+function lgSnackOut(x){const r={...x};r.text=x.memo!=null?String(x.memo):String(x.text||'');delete r.memo;delete r.mealRec;if(r.kind==='memo')delete r.kind;if(r.defId==null)delete r.defId;return r;}
+function lgSnackIn(r){const e={...r,mealRec:1,kind:'memo',memo:String(r.text||'')};delete e.text;
+  if(!e.id)e.id='ml'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  try{if(typeof loadOneOffDefinitions==='function'){const nm=String(r.label||'').trim();const d=nm&&loadOneOffDefinitions().find(q=>q.name===nm);e.defId=d?d.id:(!nm||(typeof snackBtn==='function'&&nm===snackBtn().name)?'snack':e.defId||null);}}catch(x){}
+  return e;}
+function loadSnackRecords(){const raw=lgOlRaw(),out={};Object.keys(raw).forEach(k=>{const a=(Array.isArray(raw[k])?raw[k]:[]).filter(x=>x&&x.mealRec).map(lgSnackOut);if(a.length)out[k]=a;});return out;}
+function saveSnackRecords(v){v=v&&typeof v==='object'?v:{};const raw=lgOlRaw(),out={};
+  new Set([...Object.keys(raw),...Object.keys(v)]).forEach(k=>{const keep=(Array.isArray(raw[k])?raw[k]:[]).filter(x=>x&&!x.mealRec);const add=(Array.isArray(v[k])?v[k]:[]).filter(Boolean).map(lgSnackIn);const a=keep.concat(add);if(a.length)out[k]=a;});
+  return lgOlWrite(out);}
+function lgMergeSnackV1(){
+  try{const old=localStorage.getItem(SNACK_RECORDS_KEY);if(old==null)return 0;
+    let sn={};try{sn=JSON.parse(old)||{};}catch(e){sn={};}
+    const raw=lgOlRaw();let n=0;
+    Object.keys(sn).forEach(k=>{const rows=Array.isArray(sn[k])?sn[k].filter(Boolean):[];if(!rows.length)return;
+      const cur=Array.isArray(raw[k])?raw[k]:[];if(cur.some(x=>x&&x.mealRec))return; /* 이미 옮긴 날은 그대로 */
+      raw[k]=cur.concat(rows.map(r=>{const e={...r,mealRec:1,kind:'memo',memo:String(r.text||'')};delete e.text;if(!e.id)e.id='ml'+k.replace(/-/g,'')+'_'+(n++);return e;}));});
+    lgOlWrite(raw);localStorage.removeItem(SNACK_RECORDS_KEY);localStorage.setItem('lgMergeSnack_v1','1');return n;
+  }catch(e){console.warn('merge snack',e);return 0;}
+}
+lgMergeSnackV1();
 function openSnackRecord(dateKey=lifeLogKey(),index=null){
   const rows=loadSnackRecords()[dateKey]||[],old=index===null?null:rows[index];
   openRoutineInputSheet({
@@ -7245,8 +7267,10 @@ syncRRBlocks();lifeFillBlockSelect();enhanceSubSelects();
 
 /* ===== 단발성 기록: 체크 / 상태 / 메모(식사 제외) ===== */
 function oneOffDestLabel(d){return d.type==='numeric'?'건강 기록':d.type==='static'?'숨참기 기록':d.type==='check'||d.type==='mood'?'QUICK LOG':(d.asMeal===false?'QUICK LOG':'식사 기록');}
-function loadOneOffLogs(){try{const v=JSON.parse(localStorage.getItem('oneOffLogs_v1')||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(e){return {};}}
-function saveOneOffLogs(v){try{localStorage.setItem('oneOffLogs_v1',JSON.stringify(v));return true;}catch(e){appAlert('저장 공간이 부족해요. 백업 후 오래된 기록을 정리해 주세요.');return false;}}
+function loadOneOffLogs(){const raw=lgOlRaw(),out={};Object.keys(raw).forEach(k=>{const a=(Array.isArray(raw[k])?raw[k]:[]).filter(x=>!(x&&x.mealRec));if(a.length)out[k]=a;});return out;}
+function saveOneOffLogs(v){v=v&&typeof v==='object'?v:{};const raw=lgOlRaw(),out={};
+  new Set([...Object.keys(raw),...Object.keys(v)]).forEach(k=>{const a=(Array.isArray(v[k])?v[k]:[]).filter(x=>!(x&&x.mealRec)).concat((Array.isArray(raw[k])?raw[k]:[]).filter(x=>x&&x.mealRec));if(a.length)out[k]=a;});
+  return lgOlWrite(out);}
 function oneOffLogsOn(k,defId){return (loadOneOffLogs()[k]||[]).map((x,i)=>({x,i})).filter(o=>!defId||o.x.defId===defId);}
 const MOOD_LABELS=['','매우 나쁨','나쁨','보통','좋음','매우 좋음'];
 let olCtx=null;
