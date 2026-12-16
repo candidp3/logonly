@@ -193,3 +193,100 @@
   deleteCustomDailyCareNumericRecord=run;
   const b=document.getElementById('dailyCareNumericDeleteBtn');if(b)b.onclick=run;
 })();
+
+/* ===== 1217 최근 7일 표시 규칙 (프리타임 · 퀵로그)
+   - 체크 · 숫자(한 번) · 단계 · 시간(얼마나): 왼쪽 기록 / 오른쪽 기록한 시각
+   - 시작~끝: 왼쪽 걸린 시간(시작 · 끝 시각은 빼고) / 오른쪽 끝난 시각
+   - 메모: 왼쪽 '1번 칸 | 2번 칸 with 누구랑' / 오른쪽 '장소 | 시각'
+   - 여러 개 기록은 한 기록씩 한 줄 · 오른쪽 시각은 줄마다 세로로 맞춤 ===== */
+(function(){
+  const E=s=>escapeLife(String(s==null?'':s));
+  const TOK=/⟪[a-z0-9_]+⟫\s*/g;
+  const HM=/^\d{1,2}:\d{2}$/;
+  const hm=x=>{if(!x)return '';if(HM.test(String(x)))return String(x);const d=new Date(x);return isNaN(d)?'':fmtHM(d);};
+  const dur=m=>{m=Number(m)||0;try{return typeof lgDurText==='function'?lgDurText(m):formatDurationMin(m);}catch(e){return formatDurationMin(m);}};
+  /* 오른쪽 '장소 | 시각' 나누기 */
+  function split(right,fb){const ps=String(right||'').split(/\s*\|\s*/).map(s=>s.trim()).filter(Boolean);let T='';if(ps.length&&HM.test(ps[ps.length-1]))T=ps.pop();return {P:ps.join(' | '),T:T||fb||''};}
+  /* 기록 틀로 쓴 메모 한 줄 */
+  function memo(tid,text,fb){
+    const raw=String(text||'').trim();let t=null;try{t=tplGet(tid);}catch(e){}
+    if(t&&t.m){try{const f=mtFormat(t,raw);const s=split(f.right,fb);return {L:f.left||raw,...s};}catch(e){}}
+    const ps=raw.split(/\s*\|\s*/).map(x=>x.trim()).filter(Boolean);let T='';if(ps.length>1&&HM.test(ps[ps.length-1]))T=ps.pop();
+    let i=ps.findIndex(x=>/(^|\s)with\s/.test(x));if(i<0)i=ps.length>1?ps.length-2:0;
+    return {L:ps.slice(0,i+1).join(' | '),P:ps.slice(i+1).join(' | '),T:T||fb||''};
+  }
+  const col=(n)=>{try{return qlColorByName(n)||'';}catch(e){return '';}};
+  function freeRows(k,ids){
+    const all=loadLifeLogs(),rs=loadLifeRoutines(),out=[];let rd={};try{rd=loadReadingLogs()||{};}catch(e){}
+    (Array.isArray(all[k])?all[k]:[]).filter(l=>l&&ids.has(l.routineId)).forEach(l=>{
+      const r=rs.find(x=>x.id===l.routineId);if(!r)return;
+      let c='';try{c=ftDotHex(ftColorById(r.id))||'';}catch(e){}
+      const tap=r.type==='check'&&!r.lt?'':`tdsEditFree('${k}','${r.id}')`,at=hm(l.loggedAt),push=o=>out.push({c,n:r.name,tap,P:'',T:at,...o});
+      try{
+        if(r.lt==='numeric'){const nl=window.lgNumMulti?lgNumMulti.list(k,'rl_'+r.id):[];
+          if(nl.length){nl.forEach(e=>push({L:formatDailyCareNumber(e.v)+(r.ltUnit||''),T:hm(e.at)||at}));return;}
+          const v=dailyCareNumericValue(k,'rl_'+r.id);if(v!=null&&v!==''){push({L:formatDailyCareNumber(v)+(r.ltUnit||'')});return;}}
+        if(r.lt==='mood'){const ml=oneOffLogsOn(k,'rl_'+r.id);if(ml.length){ml.forEach(o=>push({L:[MOOD_LABELS[o.x.value]||'',o.x.memo||''].filter(Boolean).join(' · '),T:hm(o.x.time||o.x.at)||at}));return;}}
+        if(r.type==='time'&&r.range&&window.lgRanges){const rg=lgRanges.get('rt',r.id,k);if(rg.length){rg.forEach(x=>push({L:dur(x.minutes),T:x.end||at}));return;}}
+        if(r.type==='time'){
+          const books=(r.id==='free_read'||r.name==='독서')&&Array.isArray(rd[k])?rd[k].filter(x=>x&&Number(x.minutes)>0):[];
+          if(books.length){let sum=0;books.forEach(b=>{sum+=Number(b.minutes)||0;push({L:[dur(b.minutes),readingTitleOf(b.bookId)].filter(Boolean).join(' · ')});});
+            const rest=(Number(l.duration)||0)-sum;if(rest>0)push({L:dur(rest)});return;}
+          push({L:dur(l.duration)});return;}
+        if(r.type==='check'&&!r.lt){push({L:'했어요'});return;}
+        const ents=freeLogEntries(l);
+        if(ents.length){const v=r.lt?'':(r.type==='free'?'':ftVal(r,l));ents.forEach((e,j)=>{const m=memo(r.id,e,at);push({L:[j?'':v,m.L].filter(Boolean).join(' · '),P:m.P,T:m.T});});return;}
+        push({L:ftVal(r,l)});
+      }catch(e){console.warn(e);push({L:''});}
+    });
+    return out;
+  }
+  function qlRows(k){
+    const out=[],defs=loadOneOffDefinitions();
+    quickLogItems(k,false).forEach(x=>{
+      const nm=String(x.n||'').replace(TOK,'').trim(),c=col(nm),tap=x.c||'',push=o=>out.push({c,n:nm,tap,P:'',T:'',...o});
+      const clean=t=>String(t||'').replace(/^기록\s+/,'').trim();
+      try{
+        let m=/^openOneOffLog\('([^']+)',(\d+),'([^']+)'\)$/.exec(tap);
+        if(m){const lg=(loadOneOffLogs()[m[3]]||[])[+m[2]],T=hm(lg&&(lg.time||lg.at));
+          if(lg&&lg.kind==='mood'){push({L:clean(x.t),T});return;}
+          if(lg&&String(lg.memo||'').trim()&&(lg.kind==='memo'||lg.kind==='meal')){const r=memo(m[1],lg.memo,T);push(r);return;}
+          push({L:clean(x.t)||'했어요',T});return;}
+        m=/^openSnackRecord\('([^']+)',(\d+)\)$/.exec(tap);
+        if(m){const row=(loadSnackRecords()[m[1]]||[])[+m[2]];const d=row&&(defs.find(q=>q.name===(row.label||snackBtn().name))||(!row.label&&snackBtn()));
+          const r=memo(d&&d.id,row&&row.text,row&&row.time);push(r);return;}
+        m=/^openOneOffQuick\('([^']+)'\)$/.exec(tap);
+        if(m){const id=m[1],d=defs.find(q=>q.id===id),qk=typeof qkOf==='function'?qkOf(id):'';
+          if(qk==='range'&&window.lgRanges){const rg=lgRanges.get('ql',id,k);if(rg.length){rg.forEach(z=>push({L:dur(z.minutes),T:z.end||''}));return;}}
+          if(qk==='time'){push({L:dur(dailyCareNumericValue(k,id))});return;}
+          if(d&&d.type==='numeric'&&window.lgNumMulti){const nl=lgNumMulti.list(k,id);if(nl.length){nl.forEach(e=>push({L:formatDailyCareNumber(e.v)+(d.unit||''),T:hm(e.at)}));return;}}}
+      }catch(e){console.warn(e);}
+      push({L:clean(x.t)});
+    });
+    return out;
+  }
+  const row=x=>{const R=`<span class="ftwR">${x.P?`<span class="ftwP">${E(x.P)}${x.T?' |':''}</span>`:''}<span class="ftwT">${E(x.T)}</span></span>`;
+    const inner=`<i style="${x.c?`background:${x.c}`:''}"></i><span class="ftwN">${E(x.n)}</span><span class="ftwL">${E(x.L)}</span>${R}`;
+    return x.tap?`<button type="button" class="ftwRow" onclick="${E(x.tap)}">${inner}</button>`:`<div class="ftwRow">${inner}</div>`;};
+  const prev=tdsExtra;
+  tdsExtra=function(id){
+    const r=prev.apply(this,arguments);
+    try{
+      if(id!=='freetime'&&id!=='quicklog')return r;const box=document.getElementById('tdsExtra');if(!box)return r;
+      const base=tdsBase||lifeLogKey();let ids=null;
+      if(id==='freetime')ids=new Set([...document.querySelectorAll('#tdsMain .freeChipWrap')].map(w=>w.dataset.routineId));
+      let h='';for(let i=0;i<7;i++){const k=periodAddDays(base,-i),ls=id==='freetime'?freeRows(k,ids):qlRows(k);if(!ls.length)continue;
+        h+=`<div class="ftwDay"><div class="ftwH"><b>${tdsDayLabel(k)}</b><em>${ls.length}개</em></div>${ls.map(row).join('')}</div>`;}
+      if(h){const head=box.querySelector('.tdsSecT');box.innerHTML=(head?head.outerHTML:'<div class="tdsSecT">최근 7일</div>')+h;}
+    }catch(e){console.warn(e);}
+    return r;
+  };
+  window.lgRecentRows={free:freeRows,ql:qlRows};
+})();
+
+/* ===== 1217 퀵로그 타이머: 재는 중이면 지난 시간을 1초마다 (프리타임과 같게) ===== */
+(function(){
+  function tick(){try{const t=qtGet();if(!t)return;document.querySelectorAll('#oneOffQuickRow .snackQuickBtn.qtRun .qtTag').forEach(e=>{e.textContent=formatTimerElapsed((Date.now()-t.start)/60000);});}catch(e){}}
+  const rq=renderOneOffQuick;renderOneOffQuick=function(){const r=rq.apply(this,arguments);tick();return r;};
+  setInterval(tick,1000);
+})();

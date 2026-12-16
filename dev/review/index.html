@@ -330,7 +330,7 @@ function RV(win){
 
 /* ---------- 화면별 여는 방법 ---------- */
 function typeByKey(k){return TYPES.find(t=>tkey(t)===k);}
-function supported(win,menu,tk){if(menu==='dc'&&tk==='time-train')return false;return true;}
+function supported(win,menu,tk){if(menu==='dc'&&tk==='time-train')return false;if(menu!=='dc'&&tk==='num-add')return false; /* 1217 누적은 데일리케어만 */return true;}
 function itemName(menu,t){return MENUS.find(m=>m[0]===menu)[2]+' '+t[3];}
 function findId(w,menu,name){
   if(menu==='rt'||menu==='free')return (w.loadLifeRoutines().find(x=>x.name===name)||{}).id;

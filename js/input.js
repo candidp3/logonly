@@ -1371,17 +1371,20 @@
         if(d.asMeal!==false){const ent=snackIdx(k,d);if(ent.length){
           lgReSheet(nm,ent.map(o=>({txt:(String(o.r.text||'').trim()||nm),edit:()=>openSnackRecord(k,o.i)})),async()=>{
             for(const o of ent.slice().sort((a,b)=>b.i-a.i)){try{routineInputContext={mode:'snack',dateKey:k,index:o.i};await deleteSnackRecordFromSheet();}catch(e){}}refresh();},
-            [{label:'추가',run:()=>f.call(this,id)}],async idx=>{const sel=idx.map(j=>ent[j]).filter(Boolean).sort((a,b)=>b.i-a.i);window.__noAsk=true;try{for(const o of sel){try{routineInputContext={mode:'snack',dateKey:k,index:o.i};await deleteSnackRecordFromSheet();}catch(e){}}}finally{window.__noAsk=false;}});return;}}
-        else{const ex=oneOffLogsOn(k,id);if(ex.length){
+            [{label:'추가',run:()=>{/* 1217 추가는 바로 기록 입력창 (데일리케어 메모도 프리타임 · 퀵로그와 같게) */const go=()=>openRoutineInputSheet({mode:'snack',title:nm,hint:'간단히 적어주세요.',dateKey:k,index:null,value:'',label:d.name,calendarEdit:false});if(window.lgReBypass)lgReBypass(go);else go();}}],async idx=>{const sel=idx.map(j=>ent[j]).filter(Boolean).sort((a,b)=>b.i-a.i);window.__noAsk=true;try{for(const o of sel){try{routineInputContext={mode:'snack',dateKey:k,index:o.i};await deleteSnackRecordFromSheet();}catch(e){}}}finally{window.__noAsk=false;}});return;}}
+        /* 1217 데일리케어 메모(숨은 dm_)처럼 메모 기록으로 남은 것도 같은 창 */
+        {const ex=oneOffLogsOn(k,id);if(ex.length){
           lgReSheet(nm,ex.map(o=>({txt:((()=>{try{return oneOffLogText(o.x,d);}catch(e){return String(o.x.memo||'');}})()||nm),edit:()=>openOneOffLog(id,o.i,k)})),()=>{const all=loadOneOffLogs();all[k]=(all[k]||[]).filter(x=>x&&x.defId!==id);if(!all[k].length)delete all[k];saveOneOffLogs(all);refresh();},
-            [{label:'추가',run:()=>openOneOffLog(id,null,k)}],idx=>{const drop=new Set(idx.map(j=>ex[j]&&ex[j].i));const all=loadOneOffLogs();all[k]=(all[k]||[]).filter((x,i)=>!drop.has(i));if(!all[k].length)delete all[k];saveOneOffLogs(all);});return;}}
+            [{label:'추가',run:()=>{const go=()=>{if(d.asMeal!==false)openRoutineInputSheet({mode:'snack',title:nm,hint:'간단히 적어주세요.',dateKey:k,index:null,value:'',label:d.name,calendarEdit:false});else openOneOffLog(id,null,k);};if(window.lgReBypass)lgReBypass(go);else go();}}],idx=>{const drop=new Set(idx.map(j=>ex[j]&&ex[j].i));const all=loadOneOffLogs();all[k]=(all[k]||[]).filter((x,i)=>!drop.has(i));if(!all[k].length)delete all[k];saveOneOffLogs(all);});return;}}
       }
       /* 시간(얼마나) */
       if(typeof qkOf==='function'&&qkOf(id)==='time'){
         const t=qtGet(),v=Number(dailyCareNumericValue(k,id))||0;
         if(v>0&&!(t&&t.id===id)){
           lgReSheet(nm,[{txt:`오늘 ${formatDurationMin(v)}`,edit:()=>openCustomDailyCareNumericPopup(id)}],()=>dcClearNumeric(id),
-            t?[]:[{label:'타이머 이어서',run:()=>{qtSet({id,start:Date.now()});refresh();try{appToast(`${nm} 타이머를 시작했어요`);}catch(e){}}}]);return;}
+            t?[]:[{label:'타이머 이어서',run:()=>{qtSet({id,start:Date.now()});refresh();try{appToast(`${nm} 타이머를 시작했어요`);}catch(e){}}},
+              /* 1217 직접 입력해서 더하기 */
+              {label:'직접 입력',run:()=>window.lgAddMin&&lgAddMin(id)}]);return;}
       }
     }catch(e){console.warn(e);}
     return f.apply(this,arguments);
@@ -2100,4 +2103,27 @@ try{const mt=rmMount;rmMount=function(box,cat){const r=mt.apply(this,arguments);
     localStorage.setItem(FLAG,'1');
     if(cs.length||qc.length){try{renderLifeRoutines&&renderLifeRoutines();}catch(e){}}
   }catch(e){console.warn('lgCountToNumV1',e);}
+})();
+
+
+/* ===== 1217 시간(얼마나) 다시 누를 때 '직접 입력' (프리타임 · 퀵로그)
+   - 타이머 이어서 옆에 [직접 입력]: 적은 시간만큼 그날 기록에 더함 (일상 루틴은 하루 1개라 그대로) ===== */
+(function(){
+  /* 퀵로그: 시간 칸을 비운 채로 열고, 저장할 때 그날 시간에 더함 */
+  window.lgAddMin=function(id){
+    const k=(typeof activeDateKey!=='undefined'&&activeDateKey)?activeDateKey:lifeLogKey(),base=Number(dailyCareNumericValue(k,id))||0;
+    window.__lgAddMin={id,base};if(window.lgReBypass)lgReBypass(()=>openCustomDailyCareNumericPopup(id));else openCustomDailyCareNumericPopup(id);
+    [0,80,200,400].forEach(ms=>setTimeout(()=>{const a=window.__lgAddMin;if(!a||a.id!==id)return;const i=document.getElementById('dailyCareNumericPopupInput');if(i&&i.dataset.lgAddSet!=='1'){i.value='';i.dataset.lgAddSet='1';}
+      const h=document.getElementById('dailyCareNumericPopupHint');if(h)h.textContent=`더할 시간 · 지금 ${formatDurationMin(base)}`;},ms));
+  };
+  try{const sv=saveCustomDailyCareNumericPopup;saveCustomDailyCareNumericPopup=function(){
+    const a=window.__lgAddMin,i=document.getElementById('dailyCareNumericPopupInput');
+    if(a&&a.id===dailyCareNumericPopupId&&i){const v=Number(String(i.value||'').replace(',','.'));if(!(v>0))return;i.value=String(a.base+v);}
+    window.__lgAddMin=null;if(i)delete i.dataset.lgAddSet;return sv.apply(this,arguments);};}catch(e){}
+  try{const cl=closeCustomDailyCareNumericPopup;closeCustomDailyCareNumericPopup=function(){window.__lgAddMin=null;const i=document.getElementById('dailyCareNumericPopupInput');if(i)delete i.dataset.lgAddSet;return cl.apply(this,arguments);};}catch(e){}
+  /* 프리타임: 일상 루틴 '시간 더하기' 입력창(add)을 씀 */
+  try{const ot=openTimeRoutineActions;openTimeRoutineActions=function(id){
+    const r=loadLifeRoutines().find(x=>x.id===id);if(!r||r.block!=='free')return ot.apply(this,arguments);
+    const s0=showRoutineActionSheet;showRoutineActionSheet=function(t,acts){try{if(Array.isArray(acts)&&acts.some(a=>a.label==='타이머 이어서')&&!acts.some(a=>a.label==='직접 입력')){const j=acts.findIndex(a=>a.label==='타이머 이어서');acts.splice(j+1,0,{label:'직접 입력',run:()=>setRoutineMinutes(id,'add')});}}catch(e){}return s0.apply(this,arguments);};
+    try{return ot.apply(this,arguments);}finally{showRoutineActionSheet=s0;}};}catch(e){}
 })();

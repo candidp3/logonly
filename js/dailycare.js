@@ -574,7 +574,7 @@
   function nmOk(id){const s=String(id);
     if(s.startsWith('rl_')){const r=loadLifeRoutines().find(x=>'rl_'+x.id===s);return !!(r&&r.block==='free');}
     if(s.startsWith('dm_'))return false;
-    try{const q=JSON.parse(localStorage.getItem(ONE_OFF_DEFS_KEY)||'[]');if(Array.isArray(q)&&q.some(x=>x&&x.id===s))return true;}catch(e){}
+    try{const q=JSON.parse(localStorage.getItem(ONE_OFF_DEFS_KEY)||'[]');const d=Array.isArray(q)&&q.find(x=>x&&x.id===s);if(d){/* 1217 숫자(한 번 재기)만 — 시간 · 시작~끝은 아님 */let qk='';try{qk=typeof qkOf==='function'?qkOf(s):'';}catch(e){}return d.type==='numeric'&&!['time','range','count','add'].includes(qk);}}catch(e){}
     try{return !!(dailyCareDef(s)||{}).multi;}catch(e){return false;}}
   function nmList(k,id){const cur=dailyCareNumericValue(k,id);const l=((nmAll()[id]||{})[k]);
     if(Array.isArray(l)&&l.length){const c=l.map(x=>({...x}));if(cur!=null&&cur!==''&&Number(c[c.length-1].v)!==Number(cur))c[c.length-1].v=Number(cur);return c;}
