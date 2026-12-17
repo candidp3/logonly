@@ -202,7 +202,7 @@
     const id0=(document.getElementById('rId')||{}).value||'',before=new Set(raw(LIFE_ROUTINES_KEY).map(x=>x&&x.id)),sel=Object.assign({},SEL);
     const r=f.apply(this,arguments);
     try{const rs=loadLifeRoutines();const it=id0?rs.find(x=>x.id===id0):rs.find(x=>!before.has(x.id));
-      if(it&&it.type==='static'){it.trCat=sel.cat||T().all().open||'근력';if(sel.preset)it.trPreset=sel.preset;else delete it.trPreset;saveLifeRoutines(rs);}}catch(e){console.warn(e);}
+      if(it&&(it.type==='static'||it.lt==='static')){it.trCat=sel.cat||T().all().open||'근력';if(sel.preset)it.trPreset=sel.preset;else delete it.trPreset;saveLifeRoutines(rs);} /* 일상 루틴 · 프리타임은 체크 + 연결 기록(lt) 'static' */}catch(e){console.warn(e);}
     return r;});}catch(e){}
   try{lgWrapAny('saveOneOffRecordEditor',f=>function(){
     const id0=(document.getElementById('oneOffEditId')||{}).value||'',before=new Set(raw(ONE_OFF_DEFS_KEY).map(x=>x&&x.id)),sel=Object.assign({},SEL);
@@ -210,4 +210,13 @@
     try{const ds=raw(ONE_OFF_DEFS_KEY);const it=id0?ds.find(x=>x.id===id0):ds.find(x=>x&&!before.has(x.id));
       if(it&&it.type==='static'){it.trCat=sel.cat||T().all().open||'근력';if(sel.preset)it.trPreset=sel.preset;else delete it.trPreset;localStorage.setItem(ONE_OFF_DEFS_KEY,JSON.stringify(ds));}}catch(e){console.warn(e);}
     return r;});}catch(e){}
+})();
+
+/* ===== 1217 훈련 기록은 일상 루틴 · 프리타임 · 퀵로그에서 만들 수 있음 (데일리케어는 빼고) ===== */
+(function(){
+  try{lgWrapAny('rmAllowed',f=>function(cat,m,s){if(cat==='rt'&&m==='time'&&s==='train')return true;return f.apply(this,arguments);});}catch(e){}
+  /* 일상 루틴 · 프리타임 편집 창의 숨은 구분 칸에 '훈련' 값이 없으면 넣어 둠 (저장할 때 그대로 남게) */
+  const addOpt=()=>{const s=document.getElementById('rType');if(s&&!s.querySelector('option[value="static"]')){const o=document.createElement('option');o.value='static';o.textContent='훈련 기록';s.appendChild(o);}};
+  try{lgWrapAny('openRoutineModal',f=>function(){addOpt();const r=f.apply(this,arguments);addOpt();return r;});}catch(e){}
+  try{lgWrapAny('rmApply',f=>function(){addOpt();return f.apply(this,arguments);});}catch(e){}
 })();
