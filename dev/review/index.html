@@ -170,7 +170,7 @@ const WINS=[
   ['record','기록 입력창',true],['reMenu','기록 수정 버튼창 (다시 눌렀을 때)',true],['reEdit','기록 수정창',true],
   ['main','앱 화면 (오늘·달력·취미·기록·설정)',false]];
 const SPECIAL=[['sleep','수면','dc','수면'],['water','물','dc','물'],['protein','단백질','dc','단백질'],['snack','간식','ql','간식']];
-const MAINS=[['today','오늘'],['calendar','달력'],['sched','달력 · 일정'],['books','취미'],['record','기록'],['backup','설정']];
+const MAINS=[['today','오늘'],['calendar','달력'],['sched','달력 · 일정'],['train','훈련 프리셋'],['books','취미'],['record','기록'],['backup','설정']];
 const STATES=['미검토','수정 필요','최종 승인'];/* 설계 확정·검수 대기는 의견 상태로 자동 표시 (1215) */
 const SCLS={'수정 필요':'s1','설계 확정':'s2','검수 대기':'s3','최종 승인':'s4'};
 const $=id=>document.getElementById(id);
@@ -358,6 +358,7 @@ async function openScreen(c){
   if(w.__rvFail)throw new Error('테스트 저장소를 만들지 못했어요');
   if(w.localStorage!==w.__rvLs)throw new Error('저장소 분리 확인 실패: 화면을 열지 않았어요');
   const {win,menu}=c;
+  if(win==='main'&&c.key==='train'){w.lifeNavigate('today');await sleep(300);w.lgTrainOpen&&w.lgTrainOpen();await sleep(400);return '훈련 프리셋 목록 열기 (lgTrainOpen · 진행 화면은 다음 단계)';}
   if(win==='main'&&c.key==='sched'){try{w.localStorage.setItem('lgCalMode_v1','sched');}catch(e){}w.lifeNavigate('calendar');await sleep(500);try{w.renderLifeCalendar&&w.renderLifeCalendar();}catch(e){}await sleep(300);return '하단 메뉴 달력 누름 · 일정 보기 (검수용 예시 일정)';}
   if(win==='main'){w.lifeNavigate(c.key);await sleep(500);return '하단 메뉴 '+c.label+' 누름 (lifeNavigate)';}
   if(win==='special'){
