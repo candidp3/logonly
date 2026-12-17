@@ -573,3 +573,9 @@ html #oneOffLogModal.lifeModal.lgMemoMode{align-items:center!important;padding:1
 /* 1217 퀵로그 타이머가 돌 때도 상자 크기 그대로 */
 #tdsMain #quickLogBlock .snackQuickBtn.qtRun{padding-top:.45rem!important;padding-bottom:.3rem!important;gap:.25rem!important}
 #tdsMain #quickLogBlock .snackQuickBtn.qtRun .qtTag{position:static;text-align:center;margin:0;line-height:14px;font-size:12px}
+/* 1217 #82 기록 추가·고치기 창: 작품(책) 고르기 */
+.lgWkRow{margin:4px 0 12px}
+.lgWkT{font-size:13px;font-weight:700;color:var(--rc-tx2);margin:0 0 7px}
+.lgWkL{display:flex;flex-wrap:wrap;gap:6px}
+.lgWk{border:1px solid #d6e4dc;background:var(--rc-soft);color:var(--rc-tx);border-radius:99px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.lgWk.on{background:var(--rc-gl);border-color:var(--rc-gs);color:var(--rc-gs);font-weight:700}

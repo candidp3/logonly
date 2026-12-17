@@ -290,3 +290,142 @@
   const rq=renderOneOffQuick;renderOneOffQuick=function(){const r=rq.apply(this,arguments);tick();return r;};
   setInterval(tick,1000);
 })();
+
+/* ===== 1217 #82 프리타임 시간 기록: 하루 여러 개 · 기록마다 작품(책)
+   - 저장: freeSessions_v1 {날짜:{활동id:[{id,min,work,wt,src,start,end,memo,at}]}} (그날 시간 = 합계, 활동 기록에 같이 적음)
+   - 아직 이 방식으로 고친 적 없는 날은 예전 기록(합계 · 책별 기록)을 그대로 읽어서 보여 줌 (저장하지 않음)
+   - 독서는 책별 기록(readingLogs)도 같이 맞춰 둠 (책 화면 · 통계는 그대로)
+   - 작품 목록: 그 활동이 연결된 취미의 책 / 작품 ===== */
+(function(){
+  const FK='freeSessions_v1',RD='readingLogs_v1',HK='hobbies_v1',WK='hobbyWorks_v1';
+  const J=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d;}catch(e){return d;}};
+  const r1=n=>Math.round((Number(n)||0)*10)/10;
+  const pad=n=>String(n).padStart(2,'0');
+  const hmOf=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const rt=id=>loadLifeRoutines().find(x=>x.id===id);
+  const isRead=r=>!!r&&(r.id==='free_read'||String(r.name||'').trim()==='독서');
+  const ok=r=>!!r&&r.block==='free'&&r.type==='time'&&!r.range&&!r.lt;
+  const sid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const dur=m=>formatDurationMin(r1(m));
+  /* 그 활동의 취미 · 작품 목록 */
+  function hobbyOf(rid){const v=J(HK,null);return v&&Array.isArray(v.list)?v.list.find(h=>(h.ft||[]).includes(rid)):null;}
+  function works(rid){
+    const r=rt(rid),h=hobbyOf(rid);if(!h&&!isRead(r))return null;
+    const books=(h?h.books:false)||isRead(r);
+    if(books){let bs=[];try{bs=loadBooks();}catch(e){}
+      const ord={'읽고있어':0,'읽고싶어':2,'완독':3};
+      const list=bs.filter(b=>b&&b.title).sort((a,b)=>(ord[a.status]??1)-(ord[b.status]??1)).map(b=>({id:'b:'+b.id,title:b.title,sub:b.status==='읽고있어'?'읽는 중':b.status==='완독'?'다 읽음':''}));
+      return {kind:'책',none:'책 없이',list};}
+    const W=(J(WK,{})||{})[h.id]||{};
+    const list=Object.keys(W).filter(k=>W[k]&&W[k].title&&W[k].status!=='다 봄').map(k=>({id:'w:'+k,title:W[k].title,sub:W[k].status||''}));
+    return {kind:'작품',none:'작품 없이',list};
+  }
+  const titleOf=(w,wt)=>{if(!w)return '';if(w.startsWith('b:')){try{const b=loadBooks().find(x=>x.id===w.slice(2));if(b)return b.title;}catch(e){}}return wt||'';};
+  /* 예전 기록 읽기 */
+  function legacy(k,rid){
+    const r=rt(rid),log=(loadLifeLogs()[k]||[]).find(x=>x&&x.routineId===rid),out=[];let sum=0;
+    if(isRead(r)){(J(RD,{})[k]||[]).forEach((e,i)=>{const m=Number(e.minutes)||0;if(!(m>0))return;sum+=m;out.push({id:'o'+i,min:r1(m),work:'b:'+e.bookId,memo:e.memo||'',src:'old',at:e.loggedAt||''});});}
+    const d=Number(log&&log.duration)||0;if(d-sum>0.05)out.push({id:'o_rest',min:r1(d-sum),work:'',src:'old',at:(log&&log.loggedAt)||''});
+    return out;
+  }
+  function get(k,rid){const a=J(FK,{});return a[k]&&Array.isArray(a[k][rid])?a[k][rid]:legacy(k,rid);}
+  function set(k,rid,list){
+    list=(list||[]).filter(s=>s&&Number(s.min)>0).map(s=>Object.assign({},s,{min:r1(s.min)}));
+    const a=J(FK,{});(a[k]=a[k]||{})[rid]=list;if(!list.length){delete a[k][rid];if(!Object.keys(a[k]).length)delete a[k];}
+    localStorage.setItem(FK,JSON.stringify(a));
+    const all=loadLifeLogs(),logs=Array.isArray(all[k])?all[k]:[],i=logs.findIndex(x=>x&&x.routineId===rid),sum=r1(list.reduce((t,s)=>t+s.min,0));
+    if(!list.length){if(i>=0)logs.splice(i,1);}
+    else if(i>=0){logs[i].completed=true;logs[i].duration=sum;logs[i].loggedAt=list[list.length-1].at||logs[i].loggedAt||new Date().toISOString();}
+    else logs.push({routineId:rid,completed:true,value:null,duration:sum,memo:'',loggedAt:list[list.length-1].at||new Date().toISOString()});
+    all[k]=logs;saveLifeLogs(all);
+    if(isRead(rt(rid))){const R=J(RD,{});const b=list.filter(s=>String(s.work||'').startsWith('b:')).map(s=>({bookId:s.work.slice(2),minutes:s.min,memo:s.memo||'',loggedAt:s.at||new Date().toISOString()}));
+      if(b.length)R[k]=b;else delete R[k];localStorage.setItem(RD,JSON.stringify(R));}
+    ['renderLifeGuide','renderLifeCalendar','renderActivityTimerBanner'].forEach(n=>{try{window[n]&&window[n]();}catch(e){}});
+    try{const v=document.getElementById('tdsMain');if(v&&!v.closest('.hide')&&typeof tdsRefresh==='function')tdsRefresh();}catch(e){}
+  }
+  const lastWork=rid=>{const a=J(FK,{});const ks=Object.keys(a).sort().reverse();for(const k of ks){const l=(a[k]||{})[rid];if(Array.isArray(l))for(let i=l.length-1;i>=0;i--)if(l[i].work)return l[i];}return null;};
+  window.lgFreeSess={get,set,works,titleOf,ok:id=>ok(rt(id))};
+
+  /* 작품 고르기 (타이머 시작 · 기록 추가 전에) */
+  function pick(rid,title,cb){
+    const W=works(rid);if(!W||!W.list.length){cb({id:'',title:''});return;}
+    const lw=lastWork(rid),list=W.list.slice();
+    if(lw){const j=list.findIndex(x=>x.id===lw.work);if(j>0)list.unshift(list.splice(j,1)[0]);}
+    setTimeout(()=>showRoutineActionSheet(title,[...list.map((w,j)=>({label:w.title+(j===0&&lw&&lw.work===w.id?' · 마지막':w.sub?' · '+w.sub:''),run:()=>cb(w)})),{label:W.none,run:()=>cb({id:'',title:''})}]),60);
+  }
+  /* 타이머: 시작할 때 작품 · 끝내면 기록 하나 */
+  try{lgWrapAny('startActivityTimer',f=>function(id,opt){
+    const r=rt(id);if(!ok(r))return f.apply(this,arguments);
+    if(opt&&'work' in opt){const x=f.call(this,id);const t=loadActivityTimer();if(t&&t.routineId===id){t.work=opt.work||'';t.wt=opt.wt||'';saveActivityTimer(t);}return x;}
+    const cur=loadActivityTimer();if(cur&&cur.startedAt)return f.apply(this,arguments);
+    /* 기록 고치는 창의 [타이머 이어서]: 그 기록의 작품으로 바로 */
+    const tw=window.__lgTmWork;window.__lgTmWork=null;if(tw&&tw.rid===id&&Date.now()-tw.t<600000)return startActivityTimer(id,{work:tw.work,wt:tw.wt});
+    const W=works(id);if(!W||!W.list.length)return f.apply(this,arguments);
+    pick(id,`${r.name} 타이머 · 어떤 ${W.kind}?`,w=>startActivityTimer(id,{work:w.id,wt:w.title}));
+  });}catch(e){console.warn(e);}
+  try{lgWrapAny('stopActivityTimer',f=>function(){
+    const t=loadActivityTimer();const r=t&&rt(t.routineId);if(!t||!t.startedAt||!ok(r))return f.apply(this,arguments);
+    const end=new Date(),start=new Date(t.startedAt),min=Math.round(Math.max(0,end-start)/6000)/10;
+    const k=t.dateKey||lifeLogKey();
+    if(min>0){const list=get(k,r.id).slice();list.push({id:sid(),min,work:t.work||'',wt:t.wt||'',src:'timer',start:hmOf(start),end:hmOf(end),memo:'',at:end.toISOString()});saveActivityTimer(null);set(k,r.id,list);}
+    else saveActivityTimer(null);
+    ['renderActivityTimerBanner','renderLifeGuide','renderLifeCalendar'].forEach(n=>{try{window[n]&&window[n]();}catch(e){}});
+    try{window.lgWidgetSync&&lgWidgetSync();}catch(e){}
+  });}catch(e){console.warn(e);}
+
+  /* 기록 하나 추가 · 고치기 창: 시간 입력창 + 작품 고르기 칸 */
+  let ED=null;
+  function editWin(k,rid,idx){
+    const r=rt(rid),list=get(k,rid),s=idx==null?null:list[idx];
+    ED={k,rid,idx,work:s?s.work||'':'',wt:s?s.wt||'':''};
+    const go=()=>openRoutineInputSheet({mode:'time',id:rid,title:r.name+(s?' · 기록 고치기':' · 기록 추가'),hint:'몇 분 했는지 적어 주세요.',dateKey:k,timeMode:s?'replace':'add',value:s?String(s.min):''});
+    if(window.lgReBypass)lgReBypass(go);else go();
+    [0,80,200].forEach(ms=>setTimeout(()=>chips(),ms));
+  }
+  function chips(){
+    if(!ED)return;const card=document.querySelector('#routineInputSheet .routineInputCard');if(!card||document.getElementById('routineInputSheet').classList.contains('hide'))return;
+    /* 기록 하나만 고치는 창이라 '다른 날로 옮기기 · 복제'(그날 전체)는 숨김 */
+    card.querySelectorAll('.lgMoveRow').forEach(x=>x.style.display='none');
+    window.__lgTmWork={rid:ED.rid,work:ED.work,wt:ED.wt,t:Date.now()};
+    const W=works(ED.rid);if(!W||(!W.list.length&&!ED.work))return;
+    let box=card.querySelector('.lgWkRow');if(!box){box=document.createElement('div');box.className='lgWkRow';
+      let at=document.getElementById('routineInputValue');while(at&&at.parentElement&&at.parentElement!==card)at=at.parentElement;
+      card.insertBefore(box,at&&at.parentElement===card?at:null);}
+    const opts=W.list.slice();if(ED.work&&!opts.some(x=>x.id===ED.work))opts.unshift({id:ED.work,title:titleOf(ED.work,ED.wt)||ED.wt||'(지운 작품)'});
+    box.innerHTML=`<div class="lgWkT">어떤 ${W.kind}?</div><div class="lgWkL">${[...opts,{id:'',title:W.none}].map(w=>`<button type="button" class="lgWk${(ED.work||'')===w.id?' on':''}" data-w="${escapeLife(w.id)}">${escapeLife(w.title)}</button>`).join('')}</div>`;
+    box.querySelectorAll('.lgWk').forEach(b=>b.onclick=()=>{ED.work=b.dataset.w;ED.wt=ED.work?b.textContent:'';box.querySelectorAll('.lgWk').forEach(x=>x.classList.toggle('on',x===b));});
+  }
+  try{lgWrap('saveRoutineInputSheet',9001300,sv=>function(){
+    const c=typeof routineInputContext!=='undefined'?routineInputContext:null;
+    if(!ED||!c||c.mode!=='time'||c.id!==ED.rid)return sv.apply(this,arguments);
+    const i=document.getElementById('routineInputValue');const v=Number(String(i&&i.value||'').replace(',','.'));
+    if(!(v>0)){try{appToast('시간을 적어 주세요');}catch(e){}return;}
+    const e=ED,list=get(e.k,e.rid).slice();
+    if(e.idx==null)list.push({id:sid(),min:v,work:e.work,wt:e.wt,src:'manual',memo:'',at:new Date().toISOString()});
+    else list[e.idx]=Object.assign({},list[e.idx],{min:v,work:e.work,wt:e.wt});
+    ED=null;window.__lgTmWork=null;try{closeRoutineInputSheet();}catch(x){}set(e.k,e.rid,list);
+  });}catch(e){console.warn(e);}
+  try{lgWrapAny('closeRoutineInputSheet',f=>function(){const r=f.apply(this,arguments);ED=null;setTimeout(()=>{window.__lgTmWork=null;},0);return r;});}catch(e){}
+
+  /* 다시 눌렀을 때: 기록 상자(기록마다) · 추가 · 기록 삭제 · 닫기 */
+  let SH=null;
+  const txt=s=>{const t=titleOf(s.work,s.wt);return [t,dur(s.min),s.start&&s.end?`${s.start}~${s.end}`:s.src==='manual'?'직접 입력':''].filter(Boolean).join(' · ');};
+  function sheet(rid){
+    const r=rt(rid),k=lifeLogKey(),list=get(k,rid);if(!list.length)return false;
+    SH={rid,k};
+    lgReSheet(`${r.name} · 오늘 ${dur(list.reduce((t,s)=>t+s.min,0))}`,list.map((s,i)=>({txt:txt(s),edit:()=>editWin(k,rid,i)})),
+      async()=>set(k,rid,[]),
+      [{label:'추가',run:()=>lgAddPick(r.name,()=>startActivityTimer(rid),()=>{const W=works(rid);if(W&&W.list.length)pick(rid,`${r.name} · 어떤 ${W.kind}?`,w=>{editWin(k,rid,null);ED.work=w.id;ED.wt=w.title;setTimeout(chips,250);});else editWin(k,rid,null);})}],
+      async idx=>set(k,rid,get(k,rid).filter((s,i)=>!idx.includes(i))));
+    return true;
+  }
+  /* 한 개뿐일 때도 상자를 누르면 이 기록 고치기 창 */
+  document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('#routineActionButtons .rasSumBtn');if(!b||!SH)return;
+    const all=[...document.querySelectorAll('#routineActionButtons .rasSumBtn')],i=all.indexOf(b);if(i<0)return;
+    e.preventDefault();e.stopImmediatePropagation();const s=SH;SH=null;try{closeRoutineActionSheet();}catch(x){}editWin(s.k,s.rid,i);},true);
+  try{lgWrapAny('closeRoutineActionSheet',f=>function(){const r=f.apply(this,arguments);setTimeout(()=>{const m=document.getElementById('routineActionSheet');if(m&&m.classList.contains('hide'))SH=null;},0);return r;});}catch(e){}
+  try{lgWrapAny('openTimeRoutineActions',f=>function(id){
+    const r=rt(id);if(!ok(r)||isTimerRunningFor(id))return f.apply(this,arguments);
+    if(sheet(id))return;return f.apply(this,arguments);
+  });}catch(e){console.warn(e);}
+})();
