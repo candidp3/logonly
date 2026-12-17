@@ -660,3 +660,9 @@ html #oneOffLogModal.lifeModal.lgMemoMode{align-items:center!important;padding:1
 .trItem .hbF:first-child{margin-top:0}
 .trItemR{display:flex;align-items:center;gap:8px;margin-top:8px}
 .trItemR small{flex:1;min-width:0;font-size:12px;color:var(--rc-tx2);line-height:1.4}
+/* 1217 항목 편집 창 훈련 칸: 다른 유형 입력칸과 같은 모양 */
+.trItem{margin-top:14px;padding:0;background:transparent}
+.trItemRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.trItem .edF label{font-size:13px;font-weight:600;color:var(--rc-tx2);margin-bottom:5px}
+.trItem select.trSel{width:100%!important;box-sizing:border-box;height:48px;padding:0 30px 0 12px;border:1px solid transparent;border-radius:12px;background-color:var(--rc-soft);font:inherit;font-size:15.75px;color:var(--rc-tx);-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--rc-tx2) 50%),linear-gradient(135deg,var(--rc-tx2) 50%,transparent 50%);background-position:calc(100% - 16px) 21px,calc(100% - 11px) 21px;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+.trItemLink{display:block;margin:8px 0 0 auto;padding:4px 0}

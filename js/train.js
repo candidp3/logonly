@@ -183,9 +183,10 @@
     const v=T().all(),cats=[...new Set([...T().CATS,...v.list.map(p=>p.cat)])];
     if(!SEL.cat)SEL.cat=v.open||'근력';
     const ps=v.list.filter(p=>p.cat===SEL.cat);if(SEL.preset&&!ps.some(p=>p.id===SEL.preset))SEL.preset='';
-    return `<div class="trItem"><div class="hbF"><span>분류</span><select onchange="lgTrItem('cat',this.value)">${cats.map(c=>`<option ${c===SEL.cat?'selected':''}>${E(c)}</option>`).join('')}</select></div>
-      <div class="hbF"><span>기본 프리셋</span><select onchange="lgTrItem('preset',this.value)"><option value="">누를 때 고르기</option>${ps.map(p=>`<option value="${p.id}" ${p.id===SEL.preset?'selected':''}>${E(p.name)}</option>`).join('')}</select></div>
-      <div class="trItemR"><small>${SEL.preset?E(T().summary(ps.find(p=>p.id===SEL.preset)||{})):'항목을 누르면 이 분류의 프리셋 목록이 떠요'}</small><button type="button" class="trLink" onclick="lgTrainOpen('${E(SEL.cat)}')">프리셋 보기 · 편집 ›</button></div></div>`;
+    return `<div class="trItem"><div class="trItemRow">
+      <div class="edF"><label>분류</label><select class="trSel" onchange="lgTrItem('cat',this.value)">${cats.map(c=>`<option ${c===SEL.cat?'selected':''}>${E(c)}</option>`).join('')}</select></div>
+      <div class="edF"><label>기본 프리셋 <span class="fieldHint">선택</span></label><select class="trSel" onchange="lgTrItem('preset',this.value)"><option value="">누를 때 고르기</option>${ps.map(p=>`<option value="${p.id}" ${p.id===SEL.preset?'selected':''}>${E(p.name)}</option>`).join('')}</select></div></div>
+      <button type="button" class="trLink trItemLink" onclick="lgTrainOpen('${E(SEL.cat)}')">프리셋 보기 · 편집 ›</button></div>`;
   }
   function paint(){try{if(!window.RMS||typeof RMS==='undefined')return;}catch(e){return;}
     const b=document.getElementById(RMS.box);if(!b)return;b.querySelectorAll('.trItem').forEach(x=>x.remove());
@@ -220,3 +221,5 @@
   try{lgWrapAny('openRoutineModal',f=>function(){addOpt();const r=f.apply(this,arguments);addOpt();return r;});}catch(e){}
   try{lgWrapAny('rmApply',f=>function(){addOpt();return f.apply(this,arguments);});}catch(e){}
 })();
+/* 1217 '훈련 타이머' 설명을 프리다이빙만이 아니게 */
+try{const t=(RM_S.time||[]).find(x=>x[0]==='train');if(t){t[1]='훈련 기록';t[2]='프리셋 따라';if(t.length>3)t[3]='운동 · 프리다이빙';}}catch(e){}
