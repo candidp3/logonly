@@ -18,7 +18,7 @@
     let sp={};try{sp=typeof stPrefs==='function'?stPrefs():{};}catch(e){}
     const co2=Number(sp.co2Hold)||60,o2max=Number(sp.o2Max)||90,snd={read:true,cd:[3,5,10].includes(Number(sp.cd))?Number(sp.cd):3,per:[0,30,60].includes(Number(sp.per))?Number(sp.per):0};
     const L=[
-      {cat:'근력',name:'세트 휴식',groups:[{sets:5,steps:[st('운동',0,'work',{open:true}),st('쉬기',90,'rest')]}]},
+      {cat:'근력',name:'세트 휴식',groups:[{sets:5,steps:[st('운동',0,'work',{mode:'reps',reps:10}),st('쉬기',90,'rest')]}]},
       {cat:'근력',name:'플랭크',groups:[{sets:5,steps:[st('버티기',45,'work'),st('쉬기',15,'rest')]}]},
       {cat:'유산소',name:'러닝 인터벌',groups:[{sets:6,steps:[st('달리기',60,'work'),st('걷기',120,'rest')]}]},
       {cat:'유산소',name:'걷기',groups:[{sets:1,steps:[st('걷기',1800,'work')]}]},
@@ -34,21 +34,24 @@
     /* 내 테이블 → 회마다 시간이 다른 단계 */
     try{(typeof stTables==='function'?stTables():[]).forEach(t=>{const rows=t.rows.map(r=>[Number(r[0])||0,Number(r[1])||0]);
       L.push({cat:'프리다이빙',name:t.name||'내 테이블',form:'dive',sound:snd,from:'staticTables:'+t.id,groups:[{sets:rows.length,steps:[st('준비호흡',rows[0][0],'rest',{list:rows.map(r=>r[0])}),st('숨참기',rows[0][1],'work',{list:rows.map(r=>r[1])})]}]});});}catch(e){}
-    return L.map(p=>Object.assign({id:uid(),sound:{read:true,cd:3,per:0},form:''},p,{builtin:!p.from}));
+    return L.map(p=>Object.assign({id:uid(),sound:{read:true,cd:3,per:0},form:''},p,{builtin:!p.from,form:p.form||formOf(p.cat)}));
   }
   function all(){let v=J(PK,null);if(!v||!Array.isArray(v.list)){v={list:seed(),open:''};try{localStorage.setItem(PK,JSON.stringify(v));}catch(e){}}return v;}
   function save(v){try{localStorage.setItem(PK,JSON.stringify(v));}catch(e){}}
   /* ---------- 펼치기: 세트 × 단계 → 진행 순서 ---------- */
-  function stepSec(s,i){if(s.open)return 0;if(Array.isArray(s.list)&&s.list.length)return Number(s.list[Math.min(i,s.list.length-1)])||0;
+  const modeOf=s=>s.open?'open':Number(s.reps)>0||s.mode==='reps'?'reps':'time';
+  function stepSec(s,i){if(s.open||modeOf(s)==='reps')return 0;if(Array.isArray(s.list)&&s.list.length)return Number(s.list[Math.min(i,s.list.length-1)])||0;
     let v=(Number(s.sec)||0)+(Number(s.d)||0)*i;if(s.min!=null&&s.d<0)v=Math.max(Number(s.min)||0,v);if(s.max!=null&&s.d>0)v=Math.min(Number(s.max)||v,v);return Math.max(0,v);}
-  function expand(p){const out=[];(p.groups||[]).forEach((g,gi)=>{const n=Math.max(1,Number(g.sets)||1);for(let i=0;i<n;i++)(g.steps||[]).forEach(s=>out.push({g:gi,set:i+1,sets:n,name:s.name||'단계',kind:s.kind||'work',open:!!s.open,sec:stepSec(s,i)}));});return out;}
+  function expand(p){const out=[];(p.groups||[]).forEach((g,gi)=>{const n=Math.max(1,Number(g.sets)||1);for(let i=0;i<n;i++)(g.steps||[]).forEach(s=>{const md=modeOf(s);out.push({g:gi,set:i+1,sets:n,name:s.name||'단계',kind:s.kind||'work',open:md!=='time',reps:md==='reps'?Number(s.reps)||0:0,sec:stepSec(s,i)});});});return out;}
   const total=p=>expand(p).reduce((t,x)=>t+(x.open?0:x.sec),0);
   const hasOpen=p=>expand(p).some(x=>x.open);
   function summary(p){const g=(p.groups||[])[0];if(!g)return '';
-    const ss=(g.steps||[]).map(s=>`${s.name} ${s.open?'눌러서 끝':Array.isArray(s.list)?'회마다 다름':mmss(s.sec)}${s.d?` (세트마다 ${s.d>0?'+':'−'}${Math.abs(s.d)}초)`:''}`).join(' · ');
+    const ss=(g.steps||[]).map(s=>`${s.name} ${modeOf(s)==='reps'?`${Number(s.reps)||0}회`:s.open?'눌러서 끝':Array.isArray(s.list)?'회마다 다름':mmss(s.sec)}${s.d?` (세트마다 ${s.d>0?'+':'−'}${Math.abs(s.d)}초)`:''}`).join(' · ');
     return `${ss} · ${g.sets}세트${(p.groups||[]).length>1?` 외 ${p.groups.length-1}묶음`:''}`;}
   const totalTxt=p=>hasOpen(p)?(total(p)?`${mmss(total(p))}+`:'—'):mmss(total(p));
-  window.lgTrain={all,save,expand,total,summary,CATS,CAT_COL};
+  const FORMS=[['strength','근력 · 종목 · 세트 · 무게 · 횟수'],['cardio','유산소 · 거리 · 시간'],['interval','인터벌 · 세트 · 총 시간'],['yoga','요가 · 스트레칭 · 시간 · 느낌'],['dive','프리다이빙 · 훈련']];
+  const formOf=c=>({'근력':'strength','유산소':'cardio','인터벌':'interval','요가 · 스트레칭':'yoga','프리다이빙':'dive'})[c]||'interval';
+  window.lgTrain={all,save,expand,total,summary,CATS,CAT_COL,FORMS,formOf};
 
   /* ---------- 창 ---------- */
   function sheet(){let s=document.getElementById('trSheet');
@@ -58,15 +61,16 @@
   window.lgTrainClose=close;
 
   /* ⑥ 프리셋 목록: 분류별 묶음, 마지막에 쓴 분류만 펼침 */
-  let OPEN=null;
+  let OPEN=null,FILT='';
   function list(){
     const v=all(),s=sheet();if(OPEN==null)OPEN=v.open||'근력';
     const cats=[...CATS,...[...new Set(v.list.map(p=>p.cat))].filter(c=>!CATS.includes(c))];
-    const rows=cats.map(c=>{const ps=v.list.filter(p=>p.cat===c);if(!ps.length)return '';const on=OPEN===c,col=CAT_COL[c]||'#3f9c7c';
+    const rows=cats.filter(c=>!FILT||FILT==='전체'||FILT===c).map(c=>{const ps=v.list.filter(p=>p.cat===c);if(!ps.length)return '';const on=OPEN===c,col=CAT_COL[c]||'#3f9c7c';
       return `<div class="trCat${on?' on':''}"><button type="button" class="trCatH" onclick="lgTrainCat('${E(c)}')"><i style="background:${col}"></i><b>${E(c)}</b><span>${on?'':E(ps.map(p=>p.name).join(' · '))}</span><em>${ps.length}</em><u>${on?'접기':'펼치기'}</u></button>
         ${on?ps.map(p=>`<div class="trRow"><button type="button" class="trRowMain" onclick="lgTrainPreview('${p.id}')"><b>${E(p.name)}</b><small>${E(summary(p))}</small></button><span class="trRowT">${totalTxt(p)}</span><button type="button" class="trRowEd" onclick="lgTrainEdit('${p.id}')" aria-label="${E(p.name)} 편집">편집</button></div>`).join(''):''}</div>`;}).join('');
     s.innerHTML=`<div class="routineInputCard hbCard trCard" role="dialog" aria-modal="true">
       <div class="routineActionTitle">어떤 훈련을 할까요?</div>
+      <div class="trCaps">${['전체',...cats.filter(c=>v.list.some(p=>p.cat===c))].map(c=>`<button type="button" class="${(FILT||'전체')===c?'on':''}" onclick="lgTrainFilt('${E(c)}')">${c!=='전체'?`<i style="background:${CAT_COL[c]||'#3f9c7c'}"></i>`:''}${E(c)}</button>`).join('')}</div>
       <div class="trList">${rows}</div>
       <button type="button" class="trNew" onclick="lgTrainEdit('')">＋ 새 프리셋 만들기</button>
       <div class="trNote">프리셋을 누르면 진행 미리보기가 떠요. 진행 화면 · 기록은 다음 단계에서 연결해요.</div>
@@ -75,12 +79,13 @@
     s.classList.remove('hide');
   }
   window.lgTrainOpen=function(cat){if(cat)OPEN=cat;list();};
+  window.lgTrainFilt=function(c){FILT=c==='전체'?'':c;if(FILT)OPEN=FILT;list();};
   window.lgTrainCat=function(c){OPEN=OPEN===c?'':c;const v=all();if(OPEN){v.open=OPEN;save(v);}list();};
 
   /* ⑦-1 진행 미리보기 */
   function previewHTML(p){const x=expand(p);let h='',set=-1,g=-1;
     x.forEach(r=>{if(r.g!==g||r.set!==set){if(set!==-1)h+='</div>';g=r.g;set=r.set;h+=`<div class="trPvSet"><b>${(p.groups||[]).length>1?`묶음 ${g+1} · `:''}세트 ${set}</b>`;}
-      h+=`<span class="trPv ${r.kind}"><i></i>${E(r.name)}<em>${r.open?'눌러서 끝':mmss(r.sec)}</em></span>`;});
+      h+=`<span class="trPv ${r.kind}"><i></i>${E(r.name)}<em>${r.reps?r.reps+'회':r.open?'눌러서 끝':mmss(r.sec)}</em></span>`;});
     if(set!==-1)h+='</div>';return h;}
   window.lgTrainPreview=function(id,draft){
     const p=draft||all().list.find(x=>x.id===id);if(!p)return;
@@ -116,8 +121,9 @@
           <select onchange="lgTrSet(${gi},${si},'kind',this.value)" aria-label="단계 종류"><option value="work" ${t.kind==='work'?'selected':''}>운동</option><option value="rest" ${t.kind==='rest'?'selected':''}>쉬기</option><option value="prep" ${t.kind==='prep'?'selected':''}>준비</option></select>
           <button type="button" class="trX" onclick="lgTrStep(${gi},${si},'del')" aria-label="단계 빼기">×</button></div>
         <div class="trStepR">${Array.isArray(t.list)?`<span class="trLst">회마다 다름 · ${t.list.map(mmss).join(' · ')}</span><button type="button" class="trLink" onclick="lgTrSet(${gi},${si},'list',null)">같은 시간으로</button>`
-          :`<label class="trOpen"><input type="checkbox" ${t.open?'checked':''} onchange="lgTrSet(${gi},${si},'open',this.checked)"> 눌러서 끝내기</label>${t.open?'':`시간 ${secIn(gi,si,'sec',Number(t.sec)||0)}`}`}</div>
-        ${t.open||Array.isArray(t.list)?'':`<div class="trStepR trSmall">세트마다 <select onchange="lgTrSet(${gi},${si},'d',Number(this.value))">${[-30,-15,-10,-5,0,5,10,15,30].map(d=>`<option value="${d}" ${Number(t.d||0)===d?'selected':''}>${d===0?'그대로':(d>0?'+':'−')+Math.abs(d)+'초'}</option>`).join('')}</select>${Number(t.d)<0?` 가장 짧게 ${secIn(gi,si,'min',Number(t.min)||0)}`:''}</div>`}
+          :`<span class="trSeg trMd">${[['time','시간'],['reps','횟수'],['open','끝날 때 누르기']].map(([k,l])=>`<button type="button" class="${modeOf(t)===k?'on':''}" onclick="lgTrMode(${gi},${si},'${k}')">${l}</button>`).join('')}</span>`}</div>
+        ${Array.isArray(t.list)?'':modeOf(t)==='time'?`<div class="trStepR">시간 ${secIn(gi,si,'sec',Number(t.sec)||0)}</div>`:modeOf(t)==='reps'?`<div class="trStepR">횟수 <input type="number" class="trRep" inputmode="numeric" min="1" max="999" value="${Number(t.reps)||10}" onchange="lgTrSet(${gi},${si},'reps',Math.max(1,Math.round(Number(this.value)||1)))"> 회 <small class="trHint">다 하면 눌러서 다음 단계로</small></div>`:`<div class="trStepR"><small class="trHint">눌러서 끝내요 · 걸린 시간을 재요 (예: 숨참기)</small></div>`}
+        ${modeOf(t)!=='time'||Array.isArray(t.list)?'':`<div class="trStepR trSmall">세트마다 <select onchange="lgTrSet(${gi},${si},'d',Number(this.value))">${[-30,-15,-10,-5,0,5,10,15,30].map(d=>`<option value="${d}" ${Number(t.d||0)===d?'selected':''}>${d===0?'그대로':(d>0?'+':'−')+Math.abs(d)+'초'}</option>`).join('')}</select>${Number(t.d)<0?` 가장 짧게 ${secIn(gi,si,'min',Number(t.min)||0)}`:''}</div>`}
       </div>`).join('')}
       <button type="button" class="trAdd" onclick="lgTrStep(${gi},-1,'add')">＋ 단계 추가</button>
     </div>`).join('');
@@ -126,6 +132,7 @@
       <div class="routineActionTitle">${p.id?'프리셋 편집':'새 프리셋'}</div>
       <div class="hbF"><span>이름</span><input type="text" value="${E(p.name)}" maxlength="20" placeholder="예: CO2 테이블" oninput="lgTrV('name',this.value)"></div>
       <div class="hbF"><span>분류</span><select onchange="lgTrV('cat',this.value)">${cats.map(c=>`<option ${c===p.cat?'selected':''}>${E(c)}</option>`).join('')}</select></div>
+      <div class="hbF"><span>기록 양식</span><select onchange="lgTrV('form',this.value)">${FORMS.map(([k,l])=>`<option value="${k}" ${(p.form||formOf(p.cat))===k?'selected':''}>${l}</option>`).join('')}</select></div>
       <div class="hbSec">단계</div>
       ${grp}
       <button type="button" class="trAdd" onclick="lgTrGrp(-1,'add')">＋ 묶음 추가 (예: 준비운동 · 본 훈련)</button>
@@ -148,6 +155,9 @@
     if(k!=='name')draw();};
   window.lgTrSec=(gi,si,k,v,part)=>{if(!ED)return;const t=ED.groups[gi].steps[si];const cur=Number(t[k])||0;let m=Math.floor(cur/60),s=cur%60;
     v=Math.max(0,Math.round(Number(v)||0));if(part==='m')m=Math.min(99,v);else s=Math.min(59,v);t[k]=m*60+s;draw();};
+  window.lgTrMode=(gi,si,m)=>{if(!ED)return;const t=ED.groups[gi].steps[si];delete t.open;delete t.mode;
+    if(m==='open'){t.open=true;delete t.d;delete t.min;delete t.reps;}else if(m==='reps'){t.mode='reps';t.reps=Number(t.reps)||10;delete t.d;delete t.min;}else{delete t.reps;if(!(Number(t.sec)>0))t.sec=30;}
+    draw();};
   window.lgTrStep=(gi,si,op)=>{if(!ED)return;const g=ED.groups[gi];
     if(op==='add')g.steps.push(st('쉬기',30,'rest'));
     else if(op==='del'){if(g.steps.length<=1){try{appToast('단계는 하나 이상 있어야 해요');}catch(e){}return;}g.steps.splice(si,1);}
@@ -158,8 +168,46 @@
     else{const g=ED.groups[gi];g.sets=Math.min(50,Math.max(1,(Number(g.sets)||1)+op));g.steps.forEach(t=>{if(Array.isArray(t.list)&&t.list.length<g.sets)t.list.push(t.list[t.list.length-1]);});}
     draw();};
   window.lgTrSave=()=>{if(!ED)return;const name=String(ED.name||'').trim();if(!name){try{appToast('프리셋 이름을 적어 주세요');}catch(e){}return;}
-    ED.name=name;const v=all();if(!ED.id){ED.id=uid();v.list.push(ED);}else{const i=v.list.findIndex(x=>x.id===ED.id);if(i>=0)v.list[i]=ED;else v.list.push(ED);}
+    ED.name=name;if(!ED.form)ED.form=formOf(ED.cat);const v=all();if(!ED.id){ED.id=uid();v.list.push(ED);}else{const i=v.list.findIndex(x=>x.id===ED.id);if(i>=0)v.list[i]=ED;else v.list.push(ED);}
     v.open=ED.cat;OPEN=ED.cat;save(v);ED=null;list();try{appToast('프리셋을 저장했어요');}catch(e){}};
   window.lgTrDel=async()=>{if(!ED||!ED.id)return;let ok=true;try{ok=await appConfirm(`'${ED.name}' 프리셋을 지울까요? (남긴 훈련 기록은 그대로예요)`);}catch(e){}
     if(!ok)return;const v=all();v.list=v.list.filter(x=>x.id!==ED.id);save(v);ED=null;list();};
+})();
+
+/* ===== 1217 ① 항목 추가·편집 창: '훈련 기록'을 고르면 분류 · 기본 프리셋 칸 (프리셋 편집으로 바로 가기) ===== */
+(function(){
+  const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let SEL={cat:'',preset:''};
+  const T=()=>window.lgTrain;
+  function block(){
+    const v=T().all(),cats=[...new Set([...T().CATS,...v.list.map(p=>p.cat)])];
+    if(!SEL.cat)SEL.cat=v.open||'근력';
+    const ps=v.list.filter(p=>p.cat===SEL.cat);if(SEL.preset&&!ps.some(p=>p.id===SEL.preset))SEL.preset='';
+    return `<div class="trItem"><div class="hbF"><span>분류</span><select onchange="lgTrItem('cat',this.value)">${cats.map(c=>`<option ${c===SEL.cat?'selected':''}>${E(c)}</option>`).join('')}</select></div>
+      <div class="hbF"><span>기본 프리셋</span><select onchange="lgTrItem('preset',this.value)"><option value="">누를 때 고르기</option>${ps.map(p=>`<option value="${p.id}" ${p.id===SEL.preset?'selected':''}>${E(p.name)}</option>`).join('')}</select></div>
+      <div class="trItemR"><small>${SEL.preset?E(T().summary(ps.find(p=>p.id===SEL.preset)||{})):'항목을 누르면 이 분류의 프리셋 목록이 떠요'}</small><button type="button" class="trLink" onclick="lgTrainOpen('${E(SEL.cat)}')">프리셋 보기 · 편집 ›</button></div></div>`;
+  }
+  function paint(){try{if(!window.RMS||typeof RMS==='undefined')return;}catch(e){return;}
+    const b=document.getElementById(RMS.box);if(!b)return;b.querySelectorAll('.trItem').forEach(x=>x.remove());
+    if(RMS.m==='time'&&RMS.s==='train'){b.insertAdjacentHTML('beforeend',block());}}
+  try{lgWrapAny('rmRender',f=>function(){const r=f.apply(this,arguments);try{if(typeof RMS!=='undefined'&&RMS){const b=document.getElementById(RMS.box);if(b){b.querySelectorAll('.trItem').forEach(x=>x.remove());if(RMS.m==='time'&&RMS.s==='train')b.insertAdjacentHTML('beforeend',block());}}}catch(e){console.warn(e);}return r;});}catch(e){}
+  window.lgTrItem=(k,v)=>{SEL[k]=v;if(k==='cat')SEL.preset='';try{rmRender();}catch(e){}};
+  /* 프리셋 창을 닫으면 고른 칸 다시 그림 (새로 만든 프리셋 반영) */
+  try{lgWrapAny('lgTrainClose',f=>function(){const r=f.apply(this,arguments);try{if(typeof RMS!=='undefined'&&RMS&&RMS.m==='time'&&RMS.s==='train')rmRender();}catch(e){}return r;});}catch(e){}
+  const load=(it)=>{SEL={cat:(it&&it.trCat)||'',preset:(it&&it.trPreset)||''};};
+  try{lgWrapAny('openRoutineModal',f=>function(id){load(id?loadLifeRoutines().find(x=>x.id===id):null);return f.apply(this,arguments);});}catch(e){}
+  try{lgWrapAny('openOneOffRecordEditor',f=>function(id){let d=null;try{d=id?(JSON.parse(localStorage.getItem(ONE_OFF_DEFS_KEY)||'[]')||[]).find(x=>x&&x.id===id):null;}catch(e){}load(d);return f.apply(this,arguments);});}catch(e){}
+  const raw=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')||[];}catch(e){return [];}};
+  try{lgWrapAny('saveRoutineFromModal',f=>function(){
+    const id0=(document.getElementById('rId')||{}).value||'',before=new Set(raw(LIFE_ROUTINES_KEY).map(x=>x&&x.id)),sel=Object.assign({},SEL);
+    const r=f.apply(this,arguments);
+    try{const rs=loadLifeRoutines();const it=id0?rs.find(x=>x.id===id0):rs.find(x=>!before.has(x.id));
+      if(it&&it.type==='static'){it.trCat=sel.cat||T().all().open||'근력';if(sel.preset)it.trPreset=sel.preset;else delete it.trPreset;saveLifeRoutines(rs);}}catch(e){console.warn(e);}
+    return r;});}catch(e){}
+  try{lgWrapAny('saveOneOffRecordEditor',f=>function(){
+    const id0=(document.getElementById('oneOffEditId')||{}).value||'',before=new Set(raw(ONE_OFF_DEFS_KEY).map(x=>x&&x.id)),sel=Object.assign({},SEL);
+    const r=f.apply(this,arguments);
+    try{const ds=raw(ONE_OFF_DEFS_KEY);const it=id0?ds.find(x=>x.id===id0):ds.find(x=>x&&!before.has(x.id));
+      if(it&&it.type==='static'){it.trCat=sel.cat||T().all().open||'근력';if(sel.preset)it.trPreset=sel.preset;else delete it.trPreset;localStorage.setItem(ONE_OFF_DEFS_KEY,JSON.stringify(ds));}}catch(e){console.warn(e);}
+    return r;});}catch(e){}
 })();
