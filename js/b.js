@@ -5783,6 +5783,7 @@ function lgWidgetDcAdd(id,v,date,at){try{adjustDailyCareForDate(date||lifeLogKey
       if(!log||!ft.has(log.routineId))return;
       try{if(!calendarRoutineLogIsRecorded(log))return;}catch(e){}
       const r=R.find(x=>x.id===log.routineId);
+      try{if(window.lgFreeSess&&lgFreeSess.stored(k,log.routineId)){const bk=h.books&&r&&isRead(r);lgFreeSess.get(k,log.routineId).forEach(s=>{if(bk&&String(s.work||'').startsWith('b:'))return;const t=lgFreeSess.titleOf(s.work,s.wt);out.push({k,rid:log.routineId,src:r?r.name:'',text:[t,formatDurationMin(s.min)].filter(Boolean).join(' · '),dur:Number(s.min)||0,work:s.work||'',wt:t||''});});return;}}catch(e){} /* 1217 기록마다 작품 (책은 아래 책 기록으로) */
       if(h.books&&r&&isRead(r)&&Array.isArray(RL[k])&&RL[k].length)return; /* 책 기록과 겹치는 날은 책 기록으로 */
       const ents=freeLogEntries(log),dur=Number(log.duration)||0;
       const T=(()=>{try{const t=tplGet(log.routineId);return t&&t.m?t:null;}catch(e){return null;}})(),fmt=t=>{try{if(T){const f=mtFormat(T,t);return [f.left,f.right].filter(Boolean).join(' | ')||t;}}catch(e){}return t;}; /* 1204: 분류 기록도 표시 형식으로 */
@@ -5870,6 +5871,7 @@ function lgWidgetDcAdd(id,v,date,at){try{adjustDailyCareForDate(date||lifeLogKey
         const w=get(x);w.rows.push(e);w.days.add(e.k);if(e.k>w.last)w.last=e.k;if(!w.where&&wh)w.where=wh;if(!w.by&&by)w.by=by;
       });
     });
+    es.forEach(e=>{if(!e.work||!String(e.work).startsWith('w:'))return;const s=W[e.work.slice(2)];const w=get((s&&s.title)||e.wt||e.work.slice(2));w.rows.push(e);w.days.add(e.k);if(e.k>w.last)w.last=e.k;}); /* 1217 기록마다 고른 작품 */
     if(h.books){try{loadBooks().forEach(b=>{if(!b||!b.title)return;const w=get(b.title),s=W[w.k]||{};w.book=b.id;byBook.set(b.id,w);
       if(!s.by&&!w.by)w.by=b.author||'';if(!s.where&&!w.where)w.where=b.source||b.format||'';if(!s.status)w.status=BK_ST[b.status]||w.status;if(!s.star&&!w.star)w.star=starN(b.rating);
       if(b.finishDate&&b.finishDate>w.last)w.last=b.finishDate;});}catch(e){}

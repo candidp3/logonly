@@ -213,7 +213,7 @@
     if(t&&t.m){try{const f=mtFormat(t,raw);const s=split(f.right,fb);return {L:f.left||raw,...s};}catch(e){}}
     const ps=raw.split(/\s*\|\s*/).map(x=>x.trim()).filter(Boolean);let T='';if(ps.length>1&&HM.test(ps[ps.length-1]))T=ps.pop().padStart(5,'0');
     let i=ps.findIndex(x=>/(^|\s)with\s/.test(x));if(i<0)i=ps.length>1?ps.length-2:0;
-    return {L:ps.slice(0,i+1).join(' | ').replace(/with\s+(.+)$/,(m,a)=>'with '+a.split(/\s*[,，]\s*/).filter(Boolean).join('·')),P:ps.slice(i+1).join(' | '),T:T||fb||''};
+    return {L:ps.slice(0,i+1).join(' | ').replace(/with\s+(.+)$/,(m,a)=>'with '+a.split(/\s*[,，]\s*/).filter(Boolean).join(' · ')),P:ps.slice(i+1).join(' | '),T:T||fb||''};
   }
   const col=(n)=>{try{return qlColorByName(n)||'';}catch(e){return '';}};
   function freeRows(k,ids){
@@ -344,7 +344,8 @@
     try{const v=document.getElementById('tdsMain');if(v&&!v.closest('.hide')&&typeof tdsRefresh==='function')tdsRefresh();}catch(e){}
   }
   const lastWork=rid=>{const a=J(FK,{});const ks=Object.keys(a).sort().reverse();for(const k of ks){const l=(a[k]||{})[rid];if(Array.isArray(l))for(let i=l.length-1;i>=0;i--)if(l[i].work)return l[i];}return null;};
-  window.lgFreeSess={get,set,works,titleOf,ok:id=>ok(rt(id))};
+  const stored=(k,rid)=>{const a=J(FK,{});return !!(a[k]&&Array.isArray(a[k][rid]));};
+  window.lgFreeSess={get,set,works,titleOf,stored,ok:id=>ok(rt(id))};
 
   /* 작품 고르기 (타이머 시작 · 기록 추가 전에) */
   function pick(rid,title,cb){
@@ -428,4 +429,74 @@
     const r=rt(id);if(!ok(r)||isTimerRunningFor(id))return f.apply(this,arguments);
     if(sheet(id))return;return f.apply(this,arguments);
   });}catch(e){console.warn(e);}
+})();
+
+/* ===== 1217 #82 HOBBY: 이번 달 작품(책)별 시간 · 취미 설정은 프리타임 항목만 ===== */
+(function(){
+  const J=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d;}catch(e){return d;}};
+  const E=s=>escapeLife(String(s==null?'':s));
+  const curHobby=()=>{const b=document.querySelector('.hbChips .hbChip.on');const m=b&&/hbPick\('([^']+)'\)/.exec(b.getAttribute('onclick')||'');const v=J('hobbies_v1',null);return m&&v&&Array.isArray(v.list)?v.list.find(h=>h.id===m[1]):null;};
+  function byWork(h){
+    if(!window.lgFreeSess)return null;const rids=(h.ft||[]).filter(id=>lgFreeSess.ok(id));if(!rids.length)return null;
+    const now=new Date(),ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`,L=loadLifeLogs(),m=new Map();let any=false,none='';
+    Object.keys(L).filter(k=>k.startsWith(ym)).forEach(k=>rids.forEach(rid=>{if(!(L[k]||[]).some(l=>l&&l.routineId===rid))return;
+      const W=lgFreeSess.works(rid);none=none||(W?W.none:'');
+      lgFreeSess.get(k,rid).forEach(s=>{const t=lgFreeSess.titleOf(s.work,s.wt);if(t)any=true;const key=t||'';m.set(key,(m.get(key)||0)+(Number(s.min)||0));});}));
+    if(!any)return null;
+    return [...m.entries()].filter(([,v])=>v>0).sort((a,b)=>(a[0]===''?1:0)-(b[0]===''?1:0)||b[1]-a[1]).map(([t,v])=>({t:t||none||'작품 없이',v}));
+  }
+  const r0=window.hbRender;
+  if(typeof r0==='function')window.hbRender=function(){
+    const r=r0.apply(this,arguments);
+    try{const h=curHobby(),sum=document.querySelector('.hbSum');if(h&&sum&&!sum.querySelector('.hbByWk')){const rows=byWork(h);
+      if(rows&&rows.length){const d=document.createElement('div');d.className='hbByWk';
+        d.innerHTML=`<div class="hbByWkT">${h.books?'책별':'작품별'}</div>`+rows.slice(0,8).map(x=>`<div class="hbRow"><span>${E(x.t)}</span><b>${E(formatDurationMin(Math.round(x.v*10)/10))}</b></div>`).join('');
+        const link=sum.querySelector('.hbLink');sum.insertBefore(d,link||null);}}}catch(e){console.warn(e);}
+    return r;
+  };
+  /* 취미 설정: 퀵로그 항목은 새로 고를 수 없음 · 이미 연결된 것만 보여 주고 옮기라고 안내 */
+  const e0=window.hbEdit;
+  if(typeof e0==='function')window.hbEdit=function(){
+    const r=e0.apply(this,arguments);
+    try{const card=document.querySelector('#hbSheet .hbCard');if(!card)return r;
+      const hd=[...card.querySelectorAll('.hbGrp')].find(x=>x.textContent.trim()==='QUICK LOG');if(!hd)return r;
+      let n=hd.nextElementSibling,kept=0;const rm=[];
+      while(n&&n.classList.contains('hbCk')&&n.querySelector('input[onchange*="hbSet(\'ql\'"]')){const c=n.querySelector('input');if(c.checked)kept++;else rm.push(n);n=n.nextElementSibling;}
+      rm.forEach(x=>x.remove());
+      if(!kept){hd.remove();return r;}
+      const g=document.createElement('div');g.className='hbQlNote';g.textContent='퀵로그 항목은 앞으로 취미에 모이지 않아요. 계속 모으려면 프리타임에 같은 항목을 만들어 연결해 주세요. (체크를 풀면 다시 고를 수 없어요)';
+      let last=hd;while(last.nextElementSibling&&last.nextElementSibling.classList.contains('hbCk')&&last.nextElementSibling.querySelector('input[onchange*="hbSet(\'ql\'"]'))last=last.nextElementSibling;
+      last.insertAdjacentElement('afterend',g);
+    }catch(e){console.warn(e);}
+    return r;
+  };
+})();
+
+/* ===== 1217 #82 프리타임 항목을 다시 만들 때: 예전 취미에 다시 연결할지 물어봄
+   (지운 항목만 연결돼 있던 취미가 남아 있고, 이름이 같거나 독서 ↔ 책 목록 취미일 때) ===== */
+(function(){
+  const HK='hobbies_v1';
+  const J=()=>{try{return JSON.parse(localStorage.getItem(HK)||'null');}catch(e){return null;}};
+  function ask(r){
+    const v=J();if(!v||!Array.isArray(v.list))return;const ids=new Set(loadLifeRoutines().map(x=>x.id));
+    const nm=String(r.name||'').trim(),read=r.id==='free_read'||nm==='독서';
+    const h=v.list.find(x=>{const ft=x.ft||[];if(!ft.length||ft.some(id=>ids.has(id)))return false;return String(x.name||'').trim()===nm||(read&&x.books);});
+    if(!h)return;
+    const L=loadLifeLogs(),old=new Set(h.ft);let days=0,min=0;Object.keys(L).forEach(k=>{let hit=false;(L[k]||[]).forEach(l=>{if(l&&old.has(l.routineId)){hit=true;min+=Number(l.duration)||0;}});if(hit)days++;});
+    let bk='';if(h.books){try{const B=loadBooks();if(B.length)bk=` · 책 ${B.length}권`;}catch(e){}}
+    setTimeout(()=>{
+      showRoutineActionSheet(`'${h.name}' 취미에 다시 연결할까요?`,[
+        {label:'연결하기',kind:'primary',run:()=>{const v2=J();const x=v2&&v2.list.find(y=>y.id===h.id);if(!x)return;x.ft=[...new Set([...(x.ft||[]),r.id])]; /* 지난 기록(예전 항목 id)도 계속 모이게 */v2.list=v2.list.filter(y=>y.id===x.id||!((y.ft||[]).length===1&&y.ft[0]===r.id&&y.id==='hb_'+r.id));localStorage.setItem(HK,JSON.stringify(v2));try{appToast(`'${h.name}' 취미에 연결했어요`);}catch(e){}try{window.hbRender&&document.getElementById('viewBooks')&&!document.getElementById('viewBooks').classList.contains('hide')&&hbRender();}catch(e){}}},
+        {label:'연결하지 않기 (새 취미로)',run:()=>{}}],
+        {summary:`예전에 지운 '${h.name}' 항목의 ${days?`기록이 남아 있어요 — ${days}일${min>0?' · '+formatDurationMin(Math.round(min)):''}${bk}`:`취미${bk?' · '+bk.slice(3):''}가 남아 있어요`}. 연결하면 HOBBY에서 지난 기록과 이어서 모이고${h.books?', 기록할 때 책을 고를 수 있어요':''}. 연결하지 않아도 지난 기록은 지워지지 않아요.`});
+    },250);
+  }
+  /* 새 프리타임 항목이 하나 생겼을 때만 (만들기 마법사 · 편집 화면 어디서 만들어도) */
+  try{lgWrapAny('saveLifeRoutines',sv=>function(list){
+    /* 불러온 목록을 그대로 고쳐서 넘기는 경우가 있어서, 저장된 글에서 직접 읽음 */
+    let before=null;try{before=new Set((JSON.parse(localStorage.getItem(LIFE_ROUTINES_KEY)||'[]')||[]).map(x=>x&&x.id));}catch(e){}
+    const r=sv.apply(this,arguments);
+    try{if(before&&Array.isArray(list)){const nw=list.filter(x=>x&&!before.has(x.id)&&x.block==='free');if(nw.length===1)ask(nw[0]);}}catch(e){console.warn(e);}
+    return r;});}catch(e){console.warn(e);}
+  window.lgRelinkAsk=ask;
 })();

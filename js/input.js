@@ -2160,4 +2160,4 @@ try{const mt=rmMount;rmMount=function(box,cat){const r=mt.apply(this,arguments);
 })();
 
 /* ===== 1217 누구랑이 여러 명이면 '홍길동·이영자' (구분은 ·) ===== */
-try{const F=mtFormat;mtFormat=function(){const o=F.apply(this,arguments);try{if(o&&o.left)o.left=o.left.replace(/with\s+(.+)$/,(m,a)=>'with '+a.split(/\s*[,，]\s*/).filter(Boolean).join('·'));}catch(e){}return o;};}catch(e){}
+try{const F=mtFormat;mtFormat=function(){const o=F.apply(this,arguments);try{if(o&&o.left)o.left=o.left.replace(/with\s+(.+)$/,(m,a)=>'with '+a.split(/\s*[,，]\s*/).filter(Boolean).join(' · '));}catch(e){}return o;};}catch(e){}
