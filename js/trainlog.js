@@ -83,6 +83,20 @@
   const clone=o=>JSON.parse(JSON.stringify(o||{}));
   let S=null;
   const formOf=id=>L.forms().list.find(f=>f.id===id);
+  /* 고치는 기록은 저장 때 칸(스냅숏) + 지금 양식에 새로 생긴 칸으로 그림 — 칸 · 양식을 지워도 값이 사라지지 않게 */
+  function cur(){
+    const f=formOf(S.formId),r=S.rec&&S.rec.formId===S.formId?S.rec:null;
+    if(!r)return f;
+    const snap=Array.isArray(r.fields)&&r.fields.length?r.fields:null;
+    if(!snap){/* 스냅숏 없는 기록: 양식에 없는 값은 값 모양으로 칸을 만들어 보여 줌 */
+      const base=f||{id:r.formId,name:r.formName||'',cat:r.cat||'',fields:[]},ks=new Set((base.fields||[]).map(x=>x.key)),extra=[];
+      Object.entries(r.data||{}).forEach(([k2,v])=>{if(k2==='groups'||ks.has(k2))return;
+        extra.push({key:k2,label:k2==='memo'?'메모':k2,type:Array.isArray(v)?'tag':typeof v==='number'?'number':'free'});});
+      return extra.length?Object.assign({},base,{fields:(base.fields||[]).concat(extra)}):base;}
+    const keys=new Set(snap.map(x=>x.key));
+    return Object.assign({},f||{},{id:r.formId,name:(f&&f.name)||r.formName||'',cat:(f&&f.cat)||r.cat||'',fields:snap.concat(((f&&f.fields)||[]).filter(x=>!keys.has(x.key)))});
+  }
+  const onePerDay=key=>{if(!String(key).startsWith('rt:'))return false;const it=L.itemOf(key);return !!it&&it.block!=='free';};
   const grpField=f=>(f.fields||[]).find(x=>x.group);
   const hasRep=f=>(f.fields||[]).some(x=>x.repeat);
   /* 선택지: 양식 options + 지난 기록에 쓴 값 (프리셋 칸은 그 분류 프리셋) */
@@ -123,7 +137,7 @@
   }
   function paceTxt(){const p=L.pace(Number(S.data.sec)||0,L.num(S.data.dist));return p?`페이스 ${p}`:'페이스 · 거리와 시간을 적으면 자동';}
   function render(){
-    const o=S.el,form=formOf(S.formId)||{fields:[]},it=L.itemOf(S.itemKey)||{};
+    const o=S.el,form=cur()||{fields:[]},it=L.itemOf(S.itemKey)||{};
     const raw=String(it.icon||'').trim(),I=(/⟪[a-z0-9_]+⟫/.exec(raw)||[])[0]||raw;
     const mine=L.forms().list.filter(f=>!f.builtin&&!CAPS.includes(f.id));
     o.innerHTML=`<div class="routineActionCard lgCwCard trRecCard"><div class="ipHd lgCwHd">${I?`<span class="ipIc">${icH(I)}</span>`:''}<div class="routineActionTitle">${E(it.name||form.name||'훈련 기록')}</div><span class="trDay">${E(dayLab(S.dateKey))}</span></div>
@@ -144,7 +158,7 @@
   }
   function addChip(box){
     const b=box.querySelector('.trChipAdd');const inp=document.createElement('input');inp.className='trChipIn';inp.placeholder='이름';b.replaceWith(inp);inp.focus();
-    const done=()=>{const v=inp.value.trim();if(v){const key=box.dataset.gk!=null?'__grp':box.dataset.k;(S.extra[key]=S.extra[key]||[]).push(v);
+    const done=()=>{const v=inp.value.trim();if(v){const key=box.dataset.gk!=null?((grpField(cur()||{})||{}).key||'name'):box.dataset.k;(S.extra[key]=S.extra[key]||[]).push(v);
       if(box.dataset.gk!=null)S.data.groups[+box.dataset.gk].name=v;else if(box.classList.contains('trTag')){const a=Array.isArray(S.data[box.dataset.k])?S.data[box.dataset.k]:[];if(!a.includes(v))a.push(v);S.data[box.dataset.k]=a;}else S.data[box.dataset.k]=v;}render();};
     inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur();}});inp.addEventListener('blur',done,{once:true});
   }
@@ -155,11 +169,11 @@
     if(b.dataset.x==='0'){close();return;}
     if(b.dataset.x==='1'){save();return;}
     if(b.dataset.f){
-      if(b.dataset.f==='+'){if(typeof L.editForm==='function'){const k=S.itemKey;close();L.editForm('',{back:k});}else{try{appToast('내 양식 만들기는 곧 열려요');}catch(x){}}return;}
+      if(b.dataset.f==='+'){if(typeof L.editForm==='function'){const bk=backOf();close();L.editForm('',{back:bk});}else{try{appToast('내 양식 만들기는 곧 열려요');}catch(x){}}return;}
       if(b.dataset.f===S.formId)return;
       if(b.dataset.f==='f_dive'){close();try{openStManual();}catch(x){}return;}
-      S.formId=b.dataset.f;S.data=initData(formOf(S.formId),null);render();return;}
-    if(b.classList.contains('trFormEdit')){if(typeof L.editForm==='function'){const f=S.formId,k=S.itemKey;close();L.editForm(f,{back:k});}else{try{appToast('양식 편집은 곧 열려요');}catch(x){}}return;}
+      S.formId=b.dataset.f;S.data=initData(cur(),null);render();return;}
+    if(b.classList.contains('trFormEdit')){if(typeof L.editForm==='function'){const f=S.formId,bk=backOf();close();L.editForm(f,{back:bk});}else{try{appToast('양식 편집은 곧 열려요');}catch(x){}}return;}
     if(b.classList.contains('trChipAdd')){addChip(b.parentNode);return;}
     const box=b.parentNode;
     if(box.classList.contains('trTag')&&b.dataset.v!=null){const k=box.dataset.k,a=Array.isArray(S.data[k])?S.data[k].slice():[],i=a.indexOf(b.dataset.v);if(i>=0)a.splice(i,1);else a.push(b.dataset.v);S.data[k]=a;b.classList.toggle('on',i<0);S.el.querySelector('.trWarn').classList.add('hide');return;}
@@ -174,7 +188,10 @@
   async function onDay(e){
     const d=e.target.closest&&e.target.closest('.trDay');if(!d||!S||S.idx!=null)return;
     e.stopPropagation();const k=await lgPickDate('어느 날에 기록할까요?',S.dateKey);
-    if(k&&S){S.dateKey=k;const x=S.el.querySelector('.trDay');if(x)x.textContent=dayLab(k);}
+    if(!k||!S)return;S.dateKey=k;
+    const ex=onePerDay(S.itemKey)?L.get(k,S.itemKey)[0]:null; /* 일상 루틴은 하루 1개: 그날 기록이 있으면 그 기록 고치기 */
+    if(ex){S.idx=0;S.rec=ex;S.formId=ex.formId;S.data=clone(ex.data);fixGroups();render();try{appToast('그날 기록을 고쳐요');}catch(x){}return;}
+    const x=S.el.querySelector('.trDay');if(x)x.textContent=dayLab(k);
   }
   /* 저장할 값만 남기기: 숫자는 쉼표 소수 → 숫자 · 빈 세트 · 빈 종목은 버림 */
   function clean(form){
@@ -193,7 +210,7 @@
   }
   function refresh(dk){try{ltSync([dk||lifeLogKey()]);}catch(e){}['renderLifeGuide','renderOneOffTodayLogs','renderOneOffQuick','renderLifeCalendar','renderRecordDashboard','renderFreeTime'].forEach(f=>{try{if(typeof window[f]==='function')window[f]();}catch(e){}});}
   function save(){
-    const form=formOf(S.formId);if(!form)return;
+    const form=cur();if(!form)return;
     const data=clean(form);
     if(!data){S.el.querySelector('.trWarn').classList.remove('hide');return;}
     const recs=L.get(S.dateKey,S.itemKey),old=S.idx!=null?recs[S.idx]:null;
@@ -202,7 +219,7 @@
     const rec=Object.assign({},old||{id:'tl'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:new Date().toISOString(),src:'manual'},
       {itemKey:S.itemKey,formId:form.id,formName:form.name,cat:form.cat,data,fields:clone(form.fields||[])});
     if(pr){rec.presetId=pr.id;rec.presetName=pr.name;}else{delete rec.presetId;delete rec.presetName;}
-    if(old)recs[S.idx]=rec;else recs.push(rec);
+    if(old)recs[S.idx]=rec;else if(onePerDay(S.itemKey)&&recs.length)recs[0]=Object.assign(rec,{id:recs[0].id,at:recs[0].at});else recs.push(rec);
     const dk=S.dateKey;L.set(dk,S.itemKey,recs);close();refresh(dk);
     try{appToast(dk!==today()?`${dayLab(dk)}에 기록했어요`:'기록했어요');}catch(e){}
   }
@@ -210,18 +227,24 @@
   function open(itemKey,o){
     o=o||{};close();
     let k=o.dateKey;if(!k){try{k=lifeLogKey();}catch(e){k=today();}}
-    S={itemKey,dateKey:k,idx:o.idx!=null?o.idx:null,extra:{},el:null};
+    S={itemKey,dateKey:k,idx:o.idx!=null?o.idx:null,extra:{},el:null,rec:null};
+    if(S.idx==null&&onePerDay(itemKey)&&L.get(k,itemKey).length)S.idx=0;
     const rec=S.idx!=null?L.get(k,itemKey)[S.idx]:null;
     if(S.idx!=null&&!rec)S.idx=null;
-    S.formId=rec?rec.formId:(o.formId||(L.formFor(itemKey)||{}).id);
+    S.rec=rec;
+    S.formId=o.draft?o.draft.formId:rec?rec.formId:(o.formId||(L.formFor(itemKey)||{}).id);
     if(S.formId==='f_dive'&&!rec){S=null;try{openStManual();}catch(e){}return;}
-    if(!formOf(S.formId))S.formId='f_strength';
-    S.data=rec?clone(rec.data):initData(formOf(S.formId),o.prefill);
-    if(rec&&formOf(S.formId)&&(grpField(formOf(S.formId))||hasRep(formOf(S.formId)))&&!(S.data.groups||[]).length)S.data.groups=[{name:'',sets:[{}]}];
+    if(!cur())S.formId='f_strength';
+    S.data=o.draft&&o.draft.data?clone(o.draft.data):rec&&S.formId===rec.formId?clone(rec.data):initData(cur(),o.prefill);
+    if(o.formId&&o.draft&&o.formId!==o.draft.formId){S.formId=o.formId;S.data=initData(cur(),null);}
+    fixGroups();
     const el=document.createElement('div');el.id='lgTrWin';el.className='routineActionOverlay';S.el=el;
     el.addEventListener('click',onClick);el.addEventListener('click',onDay,true);el.addEventListener('input',onInput);
     render();document.body.appendChild(el);
   }
+  function fixGroups(){const f=cur();if(f&&(grpField(f)||hasRep(f))&&!(S.data.groups||[]).length)S.data.groups=[{name:'',sets:[{}]}];}
+  /* 양식 편집에서 돌아올 때: 같은 기록 · 날짜 · 적던 값 그대로 */
+  function backOf(){return {key:S.itemKey,dateKey:S.dateKey,idx:S.idx,draft:{formId:S.formId,data:clone(S.data)}};}
   L.open=open;L.close=close;
 })();
 /* ===== Task 3: 항목 연결 · 완료 표시 · 다시 누르기 (분류가 프리다이빙이 아니고 trCat이 있는 훈련 항목만) ===== */
@@ -267,6 +290,9 @@
   if(typeof quickLogItems==='function'){const o=quickLogItems;quickLogItems=function(k,cal){const items=o.apply(this,arguments);
     try{L.qlDefs().filter(d=>L.isTr(d)).forEach(d=>{L.get(k,'ql:'+d.id).forEach((x,i)=>{let n=d.name;try{n=qlName(d);}catch(e){}
       items.push({n,t:L.summary(x)||x.formName||'',c:`lgTrainLog.open('ql:${d.id}',{dateKey:'${k}',idx:${i}})`});});});}catch(e){}
+    /* 프리다이빙 세션 캡슐 이름: 훈련 항목이 아닌 static 항목으로 */
+    try{const st=items.find(x=>/^stOpenDay\(/.test(x.c||''));if(st){const ds=loadOneOffDefinitions().filter(d=>d.type==='static'),f=ds[0];
+      if(f&&L.isTr(L.itemOf('ql:'+f.id))){const sd=ds.find(d=>!L.isTr(L.itemOf('ql:'+d.id)));st.n=sd?qlName(sd):'⟪pulse⟫ 숨참기';}}}catch(e){}
     return items;};}
 })();
 /* 퀵로그 항목 정리(normalizeOneOffDefinition)가 훈련 분류 · 기본 프리셋을 지우지 않게 (v218 ① 칸이 저장한 값) */
@@ -342,7 +368,7 @@
     const t=e.target;if(t===F.el){close();return;}
     if(t.classList&&t.classList.contains('tfRep')){setRep(t.checked);render();return;}
     const b=t.closest&&t.closest('button,.tfRow');if(!b)return;
-    if(b.dataset.x==='0'){const k=F.back;close();if(k)L.open(k);return;}
+    if(b.dataset.x==='0'){const k=F.back;close();reopen(k,null);return;}
     if(b.dataset.x==='1'){save();return;}
     if(b.classList.contains('tfRow')){if(t.closest('.tfDrag'))return;const i=+b.dataset.i;F.ed=F.ed===i?null:i;render();return;}
     if(b.classList.contains('tfAdd')){F.d.fields.push({key:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),label:'',type:'number'});F.ed=F.d.fields.length-1;render();const l=F.el.querySelector('.tfEd .tfLab');l&&l.focus();return;}
@@ -358,7 +384,7 @@
     const mv=ev=>{const rows=[...F.el.querySelectorAll('.tfRow')];rows.forEach(r=>r.classList.remove('over'));const to=target(rows,ev.clientY,from);if(rows[to])rows[to].classList.add('over');};
     const up=ev=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);
       const rows=[...F.el.querySelectorAll('.tfRow')],to=target(rows,ev.clientY,from);
-      if(to!==from){const fs=F.d.fields,[x]=fs.splice(from,1);fs.splice(to,0,x);const ed=F.ed!=null?F.d.fields.indexOf(F.d.fields[F.ed]):null;F.ed=null;}
+      if(to!==from){const fs=F.d.fields,[x]=fs.splice(from,1);fs.splice(to,0,x);F.ed=null;}
       render();light();};
     document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);
   }
@@ -373,7 +399,7 @@
     L.saveForms(v);
     const k=F.back,id=d.id;close();
     try{appToast('양식을 저장했어요');}catch(e){}
-    if(k)L.open(k,{formId:id});
+    reopen(k,id);
   }
   function close(){if(F&&F.el)F.el.remove();F=null;}
   function editForm(id,o){
@@ -386,5 +412,8 @@
     el.addEventListener('click',onClick);el.addEventListener('input',onInput);el.addEventListener('change',onInput);el.addEventListener('pointerdown',onDown);
     render();document.body.appendChild(el);
   }
+  /* ⑨로 돌아가기: back 은 itemKey 문자열이거나 {key,dateKey,idx,draft} */
+  function reopen(bk,formId){if(!bk)return;if(typeof bk==='string'){L.open(bk,formId?{formId}:{});return;}
+    const o={dateKey:bk.dateKey,idx:bk.idx,draft:bk.draft};if(formId)o.formId=formId;L.open(bk.key,o);}
   L.editForm=editForm;L.closeForm=close;
 })();
