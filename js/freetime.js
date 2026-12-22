@@ -223,6 +223,7 @@
       let c='';try{c=ftDotHex(ftColorById(r.id))||'';}catch(e){}
       const tap=r.type==='check'&&!r.lt?'':`tdsEditFree('${k}','${r.id}')`,at=hm(l.loggedAt),push=o=>out.push({c,n:r.name,tap,P:'',T:at,...o});
       try{
+        if(window.lgTrainLog&&lgTrainLog.isTr&&lgTrainLog.isTr(r)){const tl=lgTrainLog.get(k,'rt:'+r.id);if(tl.length){tl.forEach((x,i)=>push({L:lgTrainLog.summary(x)||x.formName||'',T:hm(x.at),tap:`lgTrainLog.open('rt:${r.id}',{dateKey:'${k}',idx:${i}})`}));return;}} /* 1222 훈련 기록: 기록마다 한 줄 */
         if(r.lt==='numeric'){const nl=window.lgNumMulti?lgNumMulti.list(k,'rl_'+r.id):[];
           if(nl.length){nl.forEach(e=>push({L:formatDailyCareNumber(e.v)+(r.ltUnit||''),T:hm(e.at)||at}));return;}
           const v=dailyCareNumericValue(k,'rl_'+r.id);if(v!=null&&v!==''){push({L:formatDailyCareNumber(v)+(r.ltUnit||'')});return;}}
@@ -252,6 +253,8 @@
           if(lg&&lg.kind==='mood'){push({L:clean(x.t),T});return;}
           if(lg&&String(lg.memo||'').trim()&&(lg.kind==='memo'||lg.kind==='meal')){const r=memo(m[1],lg.memo,T);push(r);return;}
           push({L:clean(x.t)||'했어요',T});return;}
+        m=/^lgTrainLog\.open\('(ql:[^']+)',\{dateKey:'([^']+)',idx:(\d+)\}\)$/.exec(tap); /* 1222 훈련 기록 */
+        if(m){const rc=window.lgTrainLog?lgTrainLog.get(m[2],m[1])[+m[3]]:null;push({L:clean(x.t),T:hm(rc&&rc.at)});return;}
         m=/^openSnackRecord\('([^']+)',(\d+)\)$/.exec(tap);
         if(m){const row=(loadSnackRecords()[m[1]]||[])[+m[2]];const d=row&&(defs.find(q=>q.name===(row.label||snackBtn().name))||(!row.label&&snackBtn()));
           const r=memo(d&&d.id,row&&row.text,row&&row.time);push(r);return;}

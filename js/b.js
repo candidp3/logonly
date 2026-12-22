@@ -5784,6 +5784,7 @@ function lgWidgetDcAdd(id,v,date,at){try{adjustDailyCareForDate(date||lifeLogKey
       try{if(!calendarRoutineLogIsRecorded(log))return;}catch(e){}
       const r=R.find(x=>x.id===log.routineId);
       try{if(window.lgFreeSess&&lgFreeSess.stored(k,log.routineId)){const bk=h.books&&r&&isRead(r);lgFreeSess.get(k,log.routineId).forEach(s=>{if(bk&&String(s.work||'').startsWith('b:'))return;const t=lgFreeSess.titleOf(s.work,s.wt);out.push({k,rid:log.routineId,src:r?r.name:'',text:[t,formatDurationMin(s.min)].filter(Boolean).join(' · '),dur:Number(s.min)||0,work:s.work||'',wt:t||''});});return;}}catch(e){} /* 1217 기록마다 작품 (책은 아래 책 기록으로) */
+      try{if(window.lgTrainLog&&lgTrainLog.isTr(r)){const tl=lgTrainLog.get(k,'rt:'+log.routineId);if(tl.length){tl.forEach(x=>out.push({k,rid:log.routineId,src:r.name,text:lgTrainLog.summary(x)||x.formName||'',dur:Math.round((Number(x.data&&x.data.sec)||0)/60)}));return;}}}catch(e){} /* 1222 훈련 기록 */
       if(h.books&&r&&isRead(r)&&Array.isArray(RL[k])&&RL[k].length)return; /* 책 기록과 겹치는 날은 책 기록으로 */
       const ents=freeLogEntries(log),dur=Number(log.duration)||0;
       const T=(()=>{try{const t=tplGet(log.routineId);return t&&t.m?t:null;}catch(e){return null;}})(),fmt=t=>{try{if(T){const f=mtFormat(T,t);return [f.left,f.right].filter(Boolean).join(' | ')||t;}}catch(e){}return t;}; /* 1204: 분류 기록도 표시 형식으로 */
@@ -5797,9 +5798,10 @@ function lgWidgetDcAdd(id,v,date,at){try{adjustDailyCareForDate(date||lifeLogKey
         if(!x||!ql.has(x.defId))return;const d=D.find(z=>z.id===x.defId);
         out.push({k,q:x.defId,src:d?d.name:'',text:oneOffLogText(x,d)||'기록함',dur:0});
       }));
-      if(D.some(d=>ql.has(d.id)&&d.type==='static')){
+      try{if(window.lgTrainLog)D.filter(d=>ql.has(d.id)&&lgTrainLog.isTr(d)).forEach(d=>{Object.entries(lgTrainLog.all()).forEach(([k,rs])=>(rs||[]).forEach(x=>{if(x&&x.itemKey==='ql:'+d.id)out.push({k,q:d.id,src:d.name,text:lgTrainLog.summary(x)||x.formName||'',dur:Math.round((Number(x.data&&x.data.sec)||0)/60)});}));});}catch(e){} /* 1222 훈련 기록 */
+      if(D.some(d=>ql.has(d.id)&&d.type==='static'&&!(window.lgTrainLog&&lgTrainLog.isTr(d)))){
         let S={};try{S=JSON.parse(localStorage.getItem(ST_LOG_KEY)||'{}')||{};}catch(e){}
-        const sd=D.find(d=>ql.has(d.id)&&d.type==='static');
+        const sd=D.find(d=>ql.has(d.id)&&d.type==='static'&&!(window.lgTrainLog&&lgTrainLog.isTr(d)));
         Object.keys(S).forEach(k=>(Array.isArray(S[k])?S[k]:[]).forEach(s=>{let t='';try{t=stSessionLine(s);}catch(e){}if(t)out.push({k,q:sd.id,src:sd.name,text:t,st:s,dur:0});}));
       }
     }

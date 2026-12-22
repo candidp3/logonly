@@ -243,6 +243,7 @@
       idx=>{L.set(k,key,recs.filter((_,i)=>!idx.includes(i)));});
   }
   L.tap=tap;
+  L.qlDefs=()=>{try{return (JSON.parse(localStorage.getItem(ONE_OFF_DEFS_KEY)||'[]')||[]).filter(Boolean);}catch(e){return [];}};
   /* 항목 누르기: handleRoutineRowTap 은 감싸지 않고 click capture 로 가로챔 */
   document.addEventListener('click',e=>{
     if(window.__lgDayRe)return;
@@ -253,4 +254,20 @@
     if(!key||!isTr(L.itemOf(key)))return;
     e.preventDefault();e.stopPropagation();tap(key);
   },true);
+})();
+/* ===== Task 4: 최근 7일 · 달력 · 오늘 캡슐 (퀵로그는 quickLogItems, 루틴은 기록 메모로 요약) ===== */
+(function(){
+  const L=window.lgTrainLog;if(!L)return;
+  if(typeof ltCount==='function'){const o=ltCount;ltCount=function(r,k){const c=o.apply(this,arguments);try{if(L.isTr(r)&&c.n){c.t=L.get(k,'rt:'+r.id).map(x=>L.summary(x)||x.formName).filter(Boolean).join(' / ');}}catch(e){}return c;};}
+  if(typeof quickLogItems==='function'){const o=quickLogItems;quickLogItems=function(k,cal){const items=o.apply(this,arguments);
+    try{L.qlDefs().filter(d=>L.isTr(d)).forEach(d=>{L.get(k,'ql:'+d.id).forEach((x,i)=>{let n=d.name;try{n=qlName(d);}catch(e){}
+      items.push({n,t:L.summary(x)||x.formName||'',c:`lgTrainLog.open('ql:${d.id}',{dateKey:'${k}',idx:${i}})`});});});}catch(e){}
+    return items;};}
+})();
+/* 퀵로그 항목 정리(normalizeOneOffDefinition)가 훈련 분류 · 기본 프리셋을 지우지 않게 (v218 ① 칸이 저장한 값) */
+(function(){
+  if(typeof normalizeOneOffDefinition!=='function')return;
+  const o=normalizeOneOffDefinition;
+  normalizeOneOffDefinition=function(raw){const d=o.apply(this,arguments);
+    try{if(d.type==='static'&&raw){if(raw.trCat)d.trCat=String(raw.trCat);if(raw.trPreset)d.trPreset=String(raw.trPreset);}}catch(e){}return d;};
 })();
