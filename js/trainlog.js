@@ -186,7 +186,7 @@
       else if(v!=null&&v!==''){out[fd.key]=v;}});
     return filled?out:null;
   }
-  function refresh(){['renderLifeGuide','renderOneOffTodayLogs','renderOneOffQuick','renderLifeCalendar','renderRecordDashboard','renderFreeTime'].forEach(f=>{try{if(typeof window[f]==='function')window[f]();}catch(e){}});}
+  function refresh(dk){try{ltSync([dk||lifeLogKey()]);}catch(e){}['renderLifeGuide','renderOneOffTodayLogs','renderOneOffQuick','renderLifeCalendar','renderRecordDashboard','renderFreeTime'].forEach(f=>{try{if(typeof window[f]==='function')window[f]();}catch(e){}});}
   function save(){
     const form=formOf(S.formId);if(!form)return;
     const data=clean(form);
@@ -198,7 +198,7 @@
       {itemKey:S.itemKey,formId:form.id,formName:form.name,cat:form.cat,data});
     if(pr){rec.presetId=pr.id;rec.presetName=pr.name;}else{delete rec.presetId;delete rec.presetName;}
     if(old)recs[S.idx]=rec;else recs.push(rec);
-    const dk=S.dateKey;L.set(dk,S.itemKey,recs);close();refresh();
+    const dk=S.dateKey;L.set(dk,S.itemKey,recs);close();refresh(dk);
     try{appToast(dk!==today()?`${dayLab(dk)}에 기록했어요`:'기록했어요');}catch(e){}
   }
   function close(){if(S&&S.el)S.el.remove();S=null;}
@@ -218,4 +218,39 @@
     render();document.body.appendChild(el);
   }
   L.open=open;L.close=close;
+})();
+/* ===== Task 3: 항목 연결 · 완료 표시 · 다시 누르기 (분류가 프리다이빙이 아니고 trCat이 있는 훈련 항목만) ===== */
+(function(){
+  const L=window.lgTrainLog;if(!L)return;
+  const isTr=x=>!!(x&&x.trCat&&x.trCat!=='프리다이빙'&&(x.lt==='static'||x.type==='static'));
+  L.isTr=isTr;
+  /* 완료 표시: 루틴(ltCount) · 퀵로그(qlTodayCount)의 static 분기에 훈련 기록 수를 씀 */
+  if(typeof ltCount==='function'){const o=ltCount;ltCount=function(r,k){try{if(isTr(r))return {n:L.get(k,'rt:'+r.id).length};}catch(e){}return o.apply(this,arguments);};}
+  if(typeof qlTodayCount==='function'){const o=qlTodayCount;qlTodayCount=function(btn,k){try{const m=/openOneOffQuick\('([^']+)'\)/.exec(btn.getAttribute('onclick')||'');
+    if(m){const d=L.itemOf('ql:'+m[1]);if(isTr(d))return {n:L.get(k,'ql:'+m[1]).length};}}catch(e){}return o.apply(this,arguments);};}
+  function tap(key){
+    const it=L.itemOf(key);if(!it)return;
+    let k;try{k=lifeLogKey();}catch(e){k=getLocalDateKey(new Date());}
+    const recs=L.get(k,key),nm=it.name||'훈련 기록';
+    if(!recs.length){
+      showRoutineActionSheet(nm,[{label:'훈련 시작',kind:'primary',run:()=>{try{lgTrainOpen(it.trCat);}catch(e){}}},{label:'기록 추가',run:()=>L.open(key,{dateKey:k})}]);
+      return;
+    }
+    const one=key.startsWith('rt:')&&it.block!=='free'; /* 일상 루틴은 하루 1개 */
+    window.lgReSheet(nm,recs.map((r,i)=>({txt:L.summary(r)||r.formName||'기록',edit:()=>L.open(key,{dateKey:k,idx:i})})),
+      ()=>{L.set(k,key,[]);},
+      one?[]:[{label:'추가',run:()=>L.open(key,{dateKey:k})}],
+      idx=>{L.set(k,key,recs.filter((_,i)=>!idx.includes(i)));});
+  }
+  L.tap=tap;
+  /* 항목 누르기: handleRoutineRowTap 은 감싸지 않고 click capture 로 가로챔 */
+  document.addEventListener('click',e=>{
+    if(window.__lgDayRe)return;
+    const el=e.target&&e.target.closest&&e.target.closest('[onclick]');if(!el)return;
+    const oc=el.getAttribute('onclick')||'';let key='';
+    let m=/handleRoutineRowTap\([^,]*,\s*'([^']+)'\)/.exec(oc);if(m)key='rt:'+m[1];
+    else{m=/openOneOffQuick\('([^']+)'\)/.exec(oc);if(m)key='ql:'+m[1];}
+    if(!key||!isTr(L.itemOf(key)))return;
+    e.preventDefault();e.stopPropagation();tap(key);
+  },true);
 })();
