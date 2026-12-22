@@ -72,3 +72,150 @@
     return fl.find(x=>x.id===id)||fl.find(x=>x.id==='f_strength')||fl[0];}
   window.lgTrainLog={forms,saveForms,all,get,set,num,summary,formFor,itemOf,minTxt,pace,FEEL,CAT_FORM,PFORM};
 })();
+/* ===== Task 2: ⑨ 기록 추가 창 — lgTrainLog.open(itemKey,{dateKey,idx,formId,prefill}) ===== */
+(function(){
+  const L=window.lgTrainLog;if(!L)return;
+  const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const icH=I=>{const m=/^⟪([a-z0-9_]+)⟫$/.exec(I);try{if(m&&APP_ICON_MAP[m[1]])return `<span class="appIco" role="img">${appIconSvg(m[1])}</span>`;}catch(e){}return E(I);};
+  const WD='일월화수목금토',today=()=>getLocalDateKey(new Date());
+  const dayLab=k=>{try{const d=parseDateKeyLocal(k);return (k===today()?'오늘 · ':'')+`${d.getMonth()+1}/${d.getDate()} ${WD[d.getDay()]}`;}catch(e){return k;}};
+  const CAPS=['f_strength','f_cardio','f_interval','f_yoga','f_dive'];
+  const clone=o=>JSON.parse(JSON.stringify(o||{}));
+  let S=null;
+  const formOf=id=>L.forms().list.find(f=>f.id===id);
+  const grpField=f=>(f.fields||[]).find(x=>x.group);
+  /* 선택지: 양식 options + 지난 기록에 쓴 값 (프리셋 칸은 그 분류 프리셋) */
+  function opts(form,fd){
+    if(fd.source==='presets'){try{return lgTrain.all().list.filter(p=>p.cat===form.cat).map(p=>p.name);}catch(e){return [];}}
+    const set=[...(fd.options||[])];
+    try{Object.values(L.all()).forEach(rs=>(rs||[]).forEach(r=>{if(!r||r.formId!==form.id)return;const d=r.data||{};
+      const vs=fd.group?(d.groups||[]).map(g=>g&&g.name):[d[fd.key]];vs.forEach(v=>{if(v&&typeof v==='string'&&!set.includes(v))set.push(v);});}));}catch(e){}
+    if(S&&S.extra[fd.key])S.extra[fd.key].forEach(v=>{if(!set.includes(v))set.push(v);});
+    return set;
+  }
+  function initData(form,pre){
+    const d={};const g=grpField(form);
+    if(g)d.groups=[{name:'',sets:[{}]}];
+    (form.fields||[]).forEach(fd=>{if(fd.type==='select'&&!fd.group&&!fd.scale&&!fd.source&&(fd.options||[]).length)d[fd.key]=fd.options[0];
+      if(fd.source==='presets'){const it=L.itemOf(S.itemKey);try{const p=it&&it.trPreset&&lgTrain.all().list.find(x=>x.id===it.trPreset&&x.cat===form.cat);if(p)d[fd.key]=p.name;}catch(e){}}});
+    return Object.assign(d,clone(pre));
+  }
+  const val=v=>v==null?'':String(v);
+  function fieldHTML(form,fd){
+    const d=S.data,k=fd.key;
+    if(fd.group||fd.repeat)return '';
+    if(fd.scale)return `<div class="trF"><label>${E(fd.label)}</label><div class="trFeel" data-k="${k}">${[1,2,3,4,5].map(n=>`<button type="button" data-v="${n}" class="${Number(d[k])===n?'on':''}">${L.FEEL[n]}</button>`).join('')}</div></div>`;
+    if(fd.type==='select'){const os=opts(form,fd);return `<div class="trF"><label>${E(fd.label)}</label><div class="trChips" data-k="${k}">${os.map(o=>`<button type="button" data-v="${E(o)}" class="${d[k]===o?'on':''}">${E(o)}</button>`).join('')}<button type="button" class="trChipAdd">＋</button></div></div>`;}
+    if(fd.type==='time'){const s=Number(d[k])||0;return `<div class="trF"><label>${E(fd.label)}</label><div class="trTime" data-k="${k}"><input class="trMin trIn" inputmode="numeric" value="${s?Math.floor(s/60):''}" placeholder="0"><span>분</span><input class="trSec trIn" inputmode="numeric" value="${s%60||''}" placeholder="0"><span>초</span></div></div>`;}
+    if(fd.type==='number')return `<div class="trF"><label>${E(fd.label)}</label><div class="trNum"><input class="trIn" data-k="${k}" inputmode="decimal" value="${E(val(d[k]))}" placeholder="0"><span>${E(fd.unit||'')}</span></div></div>`;
+    return `<div class="trF"><label>${E(fd.label)} <small>선택</small></label><input class="trIn trMemo" data-k="${k}" value="${E(val(d[k]))}"></div>`;
+  }
+  function groupsHTML(form){
+    const g=grpField(form);if(!g)return '';
+    const rep=form.fields.filter(x=>x.repeat),os=opts(form,g);
+    return S.data.groups.map((gr,gi)=>`<div class="trRg" data-g="${gi}"><div class="trF"><label>${E(g.label)}${S.data.groups.length>1?` ${gi+1}`:''}</label><div class="trChips" data-gk="${gi}">${os.map(o=>`<button type="button" data-v="${E(o)}" class="${gr.name===o?'on':''}">${E(o)}</button>`).join('')}<button type="button" class="trChipAdd">＋</button></div></div>
+      <div class="trSetHd" style="--n:${rep.length}"><span>세트</span>${rep.map(f=>`<span>${E(f.label)}${f.unit&&f.unit!=='회'?` (${E(f.unit)})`:''}</span>`).join('')}</div>
+      ${gr.sets.map((st,si)=>`<div class="trSetRow" style="--n:${rep.length}" data-s="${si}"><span>${si+1}</span>${rep.map(f=>`<input class="trIn" data-k="${f.key}" inputmode="decimal" value="${E(val(st[f.key]))}">`).join('')}</div>`).join('')}</div>`).join('')
+      +`<div class="trRgAct"><button type="button" class="trAddSet">＋ 세트</button><button type="button" class="trAddGrp">＋ ${E(g.label)}</button></div>`;
+  }
+  function paceTxt(){const p=L.pace(Number(S.data.sec)||0,L.num(S.data.dist));return p?`페이스 ${p}`:'페이스 · 거리와 시간을 적으면 자동';}
+  function render(){
+    const o=S.el,form=formOf(S.formId)||{fields:[]},it=L.itemOf(S.itemKey)||{};
+    const raw=String(it.icon||'').trim(),I=(/⟪[a-z0-9_]+⟫/.exec(raw)||[])[0]||raw;
+    const mine=L.forms().list.filter(f=>!f.builtin&&!CAPS.includes(f.id));
+    o.innerHTML=`<div class="routineActionCard lgCwCard trRecCard"><div class="ipHd lgCwHd">${I?`<span class="ipIc">${icH(I)}</span>`:''}<div class="routineActionTitle">${E(it.name||form.name||'훈련 기록')}</div><span class="trDay">${E(dayLab(S.dateKey))}</span></div>
+      <div class="trFormCaps">${CAPS.map(id=>formOf(id)).filter(Boolean).concat(mine).map(f=>`<button type="button" data-f="${E(f.id)}" class="${f.id===S.formId?'on':''}">${E(f.name)}</button>`).join('')}<button type="button" data-f="+">＋ 내 양식</button></div>
+      <div class="trFormBar"><span>${E(form.name)} 기록</span><button type="button" class="trFormEdit">양식 편집 ›</button></div>
+      <div class="trBody">${groupsHTML(form)}${form.fields.map(fd=>fieldHTML(form,fd)+(S.formId==='f_cardio'&&fd.type==='time'?`<div class="trPace">${E(paceTxt())}</div>`:'')).join('')}</div>
+      <div class="trWarn hide">기록할 내용을 적어 주세요</div>
+      <div class="lifeActions lgGpAct"><button type="button" data-x="0">취소</button><button type="button" class="lifeSave" data-x="1">저장</button></div></div>`;
+  }
+  function onInput(e){
+    const t=e.target;if(!t.classList||!t.classList.contains('trIn'))return;
+    const row=t.closest('.trSetRow'),tm=t.closest('.trTime');
+    if(row){const gi=+t.closest('.trRg').dataset.g,si=+row.dataset.s;S.data.groups[gi].sets[si][t.dataset.k]=t.value;}
+    else if(tm){const m=Number(tm.querySelector('.trMin').value)||0,s=Number(tm.querySelector('.trSec').value)||0;S.data[tm.dataset.k]=m*60+s||'';}
+    else if(t.dataset.k)S.data[t.dataset.k]=t.value;
+    const p=S.el.querySelector('.trPace');if(p)p.textContent=paceTxt();
+    S.el.querySelector('.trWarn').classList.add('hide');
+  }
+  function addChip(box){
+    const b=box.querySelector('.trChipAdd');const inp=document.createElement('input');inp.className='trChipIn';inp.placeholder='이름';b.replaceWith(inp);inp.focus();
+    const done=()=>{const v=inp.value.trim();if(v){const key=box.dataset.gk!=null?'__grp':box.dataset.k;(S.extra[key]=S.extra[key]||[]).push(v);
+      if(box.dataset.gk!=null)S.data.groups[+box.dataset.gk].name=v;else S.data[box.dataset.k]=v;}render();};
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur();}});inp.addEventListener('blur',done,{once:true});
+  }
+  function onClick(e){
+    const o=S.el,t=e.target;
+    if(t===o){close();return;}
+    const b=t.closest&&t.closest('button');if(!b)return;
+    if(b.dataset.x==='0'){close();return;}
+    if(b.dataset.x==='1'){save();return;}
+    if(b.dataset.f){
+      if(b.dataset.f==='+'){if(typeof L.editForm==='function'){close();L.editForm(null,{back:S.itemKey});}else{try{appToast('내 양식 만들기는 곧 열려요');}catch(x){}}return;}
+      if(b.dataset.f===S.formId)return;
+      if(b.dataset.f==='f_dive'){close();try{openStManual();}catch(x){}return;}
+      S.formId=b.dataset.f;S.data=initData(formOf(S.formId),null);render();return;}
+    if(b.classList.contains('trFormEdit')){if(typeof L.editForm==='function'){const f=S.formId,k=S.itemKey;close();L.editForm(f,{back:k});}else{try{appToast('양식 편집은 곧 열려요');}catch(x){}}return;}
+    if(b.classList.contains('trChipAdd')){addChip(b.parentNode);return;}
+    const box=b.parentNode;
+    if(box.classList.contains('trChips')&&b.dataset.v!=null){
+      if(box.dataset.gk!=null){const g=S.data.groups[+box.dataset.gk];g.name=g.name===b.dataset.v?'':b.dataset.v;}
+      else{const k=box.dataset.k;S.data[k]=S.data[k]===b.dataset.v?'':b.dataset.v;}
+      box.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b&&(box.dataset.gk!=null?S.data.groups[+box.dataset.gk].name:S.data[box.dataset.k])===b.dataset.v));return;}
+    if(box.classList.contains('trFeel')){const n=+b.dataset.v;S.data[box.dataset.k]=Number(S.data[box.dataset.k])===n?'':n;box.querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.v===Number(S.data[box.dataset.k])));return;}
+    if(b.classList.contains('trAddSet')){const g=S.data.groups[S.data.groups.length-1];g.sets.push(clone(g.sets[g.sets.length-1]||{}));render();return;}
+    if(b.classList.contains('trAddGrp')){S.data.groups.push({name:'',sets:[{}]});render();return;}
+  }
+  async function onDay(e){
+    const d=e.target.closest&&e.target.closest('.trDay');if(!d||!S||S.idx!=null)return;
+    e.stopPropagation();const k=await lgPickDate('어느 날에 기록할까요?',S.dateKey);
+    if(k&&S){S.dateKey=k;const x=S.el.querySelector('.trDay');if(x)x.textContent=dayLab(k);}
+  }
+  /* 저장할 값만 남기기: 숫자는 쉼표 소수 → 숫자 · 빈 세트 · 빈 종목은 버림 */
+  function clean(form){
+    const d=clone(S.data),out={};let filled=false;
+    const rep=(form.fields||[]).filter(x=>x.repeat);
+    if(d.groups){out.groups=d.groups.map(g=>({name:g.name||'',sets:(g.sets||[]).map(st=>{const r={};rep.forEach(f=>{const n=L.num(st[f.key]);if(n!=null)r[f.key]=n;});return r;}).filter(r=>Object.keys(r).length)})).filter(g=>g.sets.length);
+      if(out.groups.length)filled=true;}
+    (form.fields||[]).forEach(fd=>{if(fd.group||fd.repeat)return;const v=d[fd.key];
+      if(fd.type==='number'){const n=L.num(v);if(n!=null){out[fd.key]=n;filled=true;}}
+      else if(fd.type==='time'){const n=Number(v)||0;if(n>0){out[fd.key]=n;filled=true;}}
+      else if(fd.scale){const n=Number(v)||0;if(n>=1&&n<=5){out[fd.key]=n;filled=true;}}
+      else if(fd.type==='free'){const s=String(v||'').trim();if(s){out[fd.key]=s;filled=true;}}
+      else if(v!=null&&v!==''){out[fd.key]=v;}});
+    return filled?out:null;
+  }
+  function refresh(){['renderLifeGuide','renderOneOffTodayLogs','renderOneOffQuick','renderLifeCalendar','renderRecordDashboard','renderFreeTime'].forEach(f=>{try{if(typeof window[f]==='function')window[f]();}catch(e){}});}
+  function save(){
+    const form=formOf(S.formId);if(!form)return;
+    const data=clean(form);
+    if(!data){S.el.querySelector('.trWarn').classList.remove('hide');return;}
+    const recs=L.get(S.dateKey,S.itemKey),old=S.idx!=null?recs[S.idx]:null;
+    const pf=(form.fields||[]).find(x=>x.source==='presets');let pr=null;
+    try{const it=L.itemOf(S.itemKey);const nm=pf?data[pf.key]:'';pr=lgTrain.all().list.find(p=>nm?p.name===nm:(it&&p.id===it.trPreset));}catch(e){}
+    const rec=Object.assign({},old||{id:'tl'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:new Date().toISOString(),src:'manual'},
+      {itemKey:S.itemKey,formId:form.id,formName:form.name,cat:form.cat,data});
+    if(pr){rec.presetId=pr.id;rec.presetName=pr.name;}else{delete rec.presetId;delete rec.presetName;}
+    if(old)recs[S.idx]=rec;else recs.push(rec);
+    const dk=S.dateKey;L.set(dk,S.itemKey,recs);close();refresh();
+    try{appToast(dk!==today()?`${dayLab(dk)}에 기록했어요`:'기록했어요');}catch(e){}
+  }
+  function close(){if(S&&S.el)S.el.remove();S=null;}
+  function open(itemKey,o){
+    o=o||{};close();
+    let k=o.dateKey;if(!k){try{k=lifeLogKey();}catch(e){k=today();}}
+    S={itemKey,dateKey:k,idx:o.idx!=null?o.idx:null,extra:{},el:null};
+    const rec=S.idx!=null?L.get(k,itemKey)[S.idx]:null;
+    if(S.idx!=null&&!rec)S.idx=null;
+    S.formId=rec?rec.formId:(o.formId||(L.formFor(itemKey)||{}).id);
+    if(S.formId==='f_dive'&&!rec){S=null;try{openStManual();}catch(e){}return;}
+    if(!formOf(S.formId))S.formId='f_strength';
+    S.data=rec?clone(rec.data):initData(formOf(S.formId),o.prefill);
+    if(rec&&formOf(S.formId)&&grpField(formOf(S.formId))&&!(S.data.groups||[]).length)S.data.groups=[{name:'',sets:[{}]}];
+    const el=document.createElement('div');el.id='lgTrWin';el.className='routineActionOverlay';S.el=el;
+    el.addEventListener('click',onClick);el.addEventListener('click',onDay,true);el.addEventListener('input',onInput);
+    render();document.body.appendChild(el);
+  }
+  L.open=open;L.close=close;
+})();

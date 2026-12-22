@@ -666,3 +666,30 @@ html #oneOffLogModal.lifeModal.lgMemoMode{align-items:center!important;padding:1
 .trItem .edF label{font-size:13px;font-weight:600;color:var(--rc-tx2);margin-bottom:5px}
 .trItem select.trSel{width:100%!important;box-sizing:border-box;height:48px;padding:0 30px 0 12px;border:1px solid transparent;border-radius:12px;background-color:var(--rc-soft);font:inherit;font-size:15.75px;color:var(--rc-tx);-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--rc-tx2) 50%),linear-gradient(135deg,var(--rc-tx2) 50%,transparent 50%);background-position:calc(100% - 16px) 21px,calc(100% - 11px) 21px;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .trItemLink{display:block;margin:8px 0 0 auto;padding:4px 0}
+/* 1222 ⑨ 훈련 기록 창 */
+#lgTrWin .trRecCard{padding:18px 18px 12px;max-height:88vh;overflow:auto}
+.trDay{flex:none;font-size:12px;color:var(--rc-g);background:var(--rc-gs);border-radius:99px;padding:4px 10px;font-weight:600;cursor:pointer}
+.trFormCaps{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.trFormCaps button,.trChips button,.trFeel button{height:32px;padding:0 11px;border-radius:99px;border:1px solid var(--rc-line,#e6ece9);background:var(--rc-card,#fff);color:var(--rc-tx);font:inherit;font-size:13.5px}
+.trFormCaps button.on,.trChips button.on,.trFeel button.on{background:var(--rc-gs);color:var(--rc-gd,#2f6b55);border-color:var(--rc-g);font-weight:700}
+.trFormBar{display:flex;justify-content:space-between;align-items:center;margin:0 0 4px}
+.trFormBar>span{font-size:13px;color:var(--rc-tx2);font-weight:600}
+.trFormEdit{border:0;background:none;color:var(--rc-g);font:inherit;font-size:12.5px;padding:4px 0}
+.trF{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.trF>label{font-size:13px;color:var(--rc-tx2);font-weight:600}
+.trF>label small{font-size:11.5px;font-weight:400;color:var(--rc-mu)}
+.trChips,.trFeel{display:flex;flex-wrap:wrap;gap:6px}
+.trChipIn{height:32px;width:110px;border-radius:99px;border:1px solid var(--rc-g);padding:0 11px;font:inherit;font-size:13.5px;background:var(--rc-card,#fff);color:var(--rc-tx)}
+.trIn{height:42px;border-radius:12px;border:1px solid var(--rc-line,#e6ece9);background:var(--rc-soft,#f2f7f4);padding:0 12px;font:inherit;font-size:15px;color:var(--rc-tx);box-sizing:border-box;min-width:0;width:100%}
+.trNum,.trTime{display:flex;align-items:center;gap:8px}
+.trNum>span,.trTime>span{font-size:13.5px;color:var(--rc-tx2);flex:none}
+.trTime .trIn{width:70px;flex:none}
+.trNum .trIn{flex:1}
+.trSetHd,.trSetRow{display:grid;grid-template-columns:36px repeat(var(--n,2),minmax(0,1fr));gap:8px;align-items:center}
+.trSetHd{font-size:12.5px;color:var(--rc-mu);margin:10px 0 4px}
+.trSetRow{margin-top:6px}.trSetRow>span{font-size:14px;text-align:center;color:var(--rc-tx2)}
+.trRg+.trRg{border-top:1px dashed var(--rc-line,#e6ece9);margin-top:12px;padding-top:2px}
+.trRgAct{display:flex;gap:14px;margin-top:8px}
+.trRgAct button{border:0;background:none;color:var(--rc-g);font:inherit;font-size:13.5px;padding:6px 0}
+.trPace{font-size:13px;color:var(--rc-g);margin-top:8px}
+.trWarn{font-size:13px;color:#d0604a;margin-top:10px}
