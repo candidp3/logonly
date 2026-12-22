@@ -168,9 +168,9 @@ const tkey=t=>t[1]?t[0]+'-'+t[1]:t[0];
 const WINS=[
   ['add','항목 추가창 (마법사)',false],['form','항목 추가·편집창 (자세히)',true],['itemMenu','항목 편집 버튼창 (···)',true],
   ['record','기록 입력창',true],['reMenu','기록 수정 버튼창 (다시 눌렀을 때)',true],['reEdit','기록 수정창',true],
-  ['main','앱 화면 (오늘·달력·일정·훈련 프리셋·취미·기록·설정)',false]];
+  ['main','앱 화면 (오늘·달력·일정·훈련 프리셋·훈련 기록·취미·기록·설정)',false]];
 const SPECIAL=[['sleep','수면','dc','수면'],['water','물','dc','물'],['protein','단백질','dc','단백질'],['snack','간식','ql','간식']];
-const MAINS=[['today','오늘'],['calendar','달력'],['sched','달력 · 일정'],['train','훈련 프리셋'],['books','취미'],['record','기록'],['backup','설정']];
+const MAINS=[['today','오늘'],['calendar','달력'],['sched','달력 · 일정'],['train','훈련 프리셋'],['trrec','훈련 기록 추가'],['trform','훈련 양식 편집'],['books','취미'],['record','기록'],['backup','설정']];
 const STATES=['미검토','수정 필요','최종 승인'];/* 설계 확정·검수 대기는 의견 상태로 자동 표시 (1215) */
 const SCLS={'수정 필요':'s1','설계 확정':'s2','검수 대기':'s3','최종 승인':'s4'};
 const $=id=>document.getElementById(id);
@@ -359,6 +359,8 @@ async function openScreen(c){
   if(w.localStorage!==w.__rvLs)throw new Error('저장소 분리 확인 실패: 화면을 열지 않았어요');
   const {win,menu}=c;
   if(win==='main'&&c.key==='train'){w.lifeNavigate('today');await sleep(300);w.lgTrainOpen&&w.lgTrainOpen();await sleep(400);return '훈련 프리셋 목록 열기 (lgTrainOpen · 진행 화면은 다음 단계)';}
+  if(win==='main'&&c.key==='trrec'){w.lifeNavigate('today');await sleep(300);let id='';try{const r=w.loadLifeRoutines().find(x=>x.lt==='static');id=r?r.id:'';}catch(e){}w.lgTrainLog&&w.lgTrainLog.open('rt:'+id);await sleep(400);return '훈련 항목 → 기록 추가 (⑨ · 저장하면 검수용 데이터에만 남음)';}
+  if(win==='main'&&c.key==='trform'){w.lifeNavigate('today');await sleep(300);w.lgTrainLog&&w.lgTrainLog.editForm('f_strength');await sleep(400);return '훈련 기록 창의 양식 편집 › 누름 (⑩ 근력 양식)';}
   if(win==='main'&&c.key==='sched'){try{w.localStorage.setItem('lgCalMode_v1','sched');}catch(e){}w.lifeNavigate('calendar');await sleep(500);try{w.renderLifeCalendar&&w.renderLifeCalendar();}catch(e){}await sleep(300);return '하단 메뉴 달력 누름 · 일정 보기 (검수용 예시 일정)';}
   if(win==='main'){w.lifeNavigate(c.key);await sleep(500);return '하단 메뉴 '+c.label+' 누름 (lifeNavigate)';}
   if(win==='special'){
