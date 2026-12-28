@@ -717,3 +717,11 @@ select.tfCat{-webkit-appearance:none;appearance:none}
 .tfRepL input{width:18px;height:18px;accent-color:var(--rc-g)}
 .tfPreview{font-size:12.5px;color:var(--rc-mu);margin-top:10px}
 .tfTop .subSelBtn{height:42px!important;min-height:42px!important;border-radius:12px!important}
+/* 1228 퀵로그 훈련 항목: 분류 · 기본 프리셋 줄맞춤, 예전 프리다이빙 알림 칸 숨김 (알림은 프리셋마다) */
+#oneOffStaticBox{display:none!important}
+.trItem .edF label{display:flex!important;align-items:baseline;gap:6px;white-space:nowrap;min-height:20px}
+.trItem .edF label .fieldHint{display:inline!important;margin:0!important}
+/* 1228 일정 추가 · 편집창 입력칸 = 항목 편집창 입력칸 크기 */
+#lgEvEditSheet input.routineInputText{height:46px!important;min-height:46px!important;font-size:15px!important;padding-top:0!important;padding-bottom:0!important;box-sizing:border-box}
+#lgEvEditSheet textarea.routineInputText{font-size:15px!important;min-height:0!important;padding:11px 12px!important;box-sizing:border-box}
+#lgEvEditSheet .subSelBtn{height:46px!important;min-height:46px!important;font-size:15px!important}
