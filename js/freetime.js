@@ -313,6 +313,7 @@
   /* 그 활동의 취미 · 작품 목록 */
   function hobbyOf(rid){const v=J(HK,null);return v&&Array.isArray(v.list)?v.list.find(h=>(h.ft||[]).includes(rid)):null;}
   function works(rid){
+    if(window.lgHobby&&hobbyOf(rid))return lgHobby.workList(rid); /* 1228 취미 대상 */
     const r=rt(rid),h=hobbyOf(rid);if(!h&&!isRead(r))return null;
     const books=(h?h.books:false)||isRead(r);
     if(books){let bs=[];try{bs=loadBooks();}catch(e){}
@@ -323,7 +324,7 @@
     const list=Object.keys(W).filter(k=>W[k]&&W[k].title&&W[k].status!=='다 봄').map(k=>({id:'w:'+k,title:W[k].title,sub:W[k].status||''}));
     return {kind:'작품',none:'작품 없이',list};
   }
-  const titleOf=(w,wt)=>{if(!w)return '';if(w.startsWith('b:')){try{const b=loadBooks().find(x=>x.id===w.slice(2));if(b)return b.title;}catch(e){}}return wt||'';};
+  const titleOf=(w,wt)=>{if(!w)return '';if(window.lgHobby&&(w.startsWith('t:')||w.startsWith('w:')))return lgHobby.tName(w,wt)||wt||'';if(w.startsWith('b:')){try{const b=loadBooks().find(x=>x.id===w.slice(2));if(b)return b.title;}catch(e){}}return wt||'';};
   /* 예전 기록 읽기 */
   function legacy(k,rid){
     const r=rt(rid),log=(loadLifeLogs()[k]||[]).find(x=>x&&x.routineId===rid),out=[];let sum=0;
@@ -343,6 +344,7 @@
     all[k]=logs;saveLifeLogs(all);
     if(isRead(rt(rid))){const R=J(RD,{});const b=list.filter(s=>String(s.work||'').startsWith('b:')).map(s=>({bookId:s.work.slice(2),minutes:s.min,memo:s.memo||'',loggedAt:s.at||new Date().toISOString()}));
       if(b.length)R[k]=b;else delete R[k];localStorage.setItem(RD,JSON.stringify(R));}
+    try{window.lgHobby&&lgHobby.onSessions(k,rid,list);}catch(e){} /* 1228 하고 싶은 → 진행 중 */
     ['renderLifeGuide','renderLifeCalendar','renderActivityTimerBanner'].forEach(n=>{try{window[n]&&window[n]();}catch(e){}});
     try{const v=document.getElementById('tdsMain');if(v&&!v.closest('.hide')&&typeof tdsRefresh==='function')tdsRefresh();}catch(e){}
   }
@@ -352,7 +354,10 @@
 
   /* 작품 고르기 (타이머 시작 · 기록 추가 전에) */
   function pick(rid,title,cb){
-    const W=works(rid);if(!W||!W.list.length){cb({id:'',title:''});return;}
+    const W=works(rid);
+    if(W&&W.hid&&window.lgHobby){const lw0=lastWork(rid),list0=W.list.slice();if(lw0){const j=list0.findIndex(x=>x.id===lgHobby.canon(W.hid,lw0.work));if(j>0)list0.unshift(list0.splice(j,1)[0]);}
+      setTimeout(()=>showRoutineActionSheet(title,[...list0.map(w=>({label:w.title+(w.sub?' · '+w.sub:''),run:()=>cb(w)})),{label:W.more?`${W.kind} 찾기 · 전체 ${W.total}`:`＋ 새 ${W.kind}`,run:()=>setTimeout(()=>lgHobby.pickSheet(W.hid,'',tid=>{if(tid===null)return;cb({id:tid,title:tid?lgHobby.tName(tid):''});}),60)},{label:W.none,run:()=>cb({id:'',title:''})}]),60);return;}
+    if(!W||!W.list.length){cb({id:'',title:''});return;}
     const lw=lastWork(rid),list=W.list.slice();
     if(lw){const j=list.findIndex(x=>x.id===lw.work);if(j>0)list.unshift(list.splice(j,1)[0]);}
     setTimeout(()=>showRoutineActionSheet(title,[...list.map((w,j)=>({label:w.title+(j===0&&lw&&lw.work===w.id?' · 마지막':w.sub?' · '+w.sub:''),run:()=>cb(w)})),{label:W.none,run:()=>cb({id:'',title:''})}]),60);
@@ -364,7 +369,7 @@
     const cur=loadActivityTimer();if(cur&&cur.startedAt)return f.apply(this,arguments);
     /* 기록 고치는 창의 [타이머 이어서]: 그 기록의 작품으로 바로 */
     const tw=window.__lgTmWork;window.__lgTmWork=null;if(tw&&tw.rid===id&&Date.now()-tw.t<600000)return startActivityTimer(id,{work:tw.work,wt:tw.wt});
-    const W=works(id);if(!W||!W.list.length)return f.apply(this,arguments);
+    const W=works(id);if(!W||(!W.list.length&&!W.hid))return f.apply(this,arguments);
     pick(id,`${r.name} 타이머 · 어떤 ${W.kind}?`,w=>startActivityTimer(id,{work:w.id,wt:w.title}));
   });}catch(e){console.warn(e);}
   try{lgWrapAny('stopActivityTimer',f=>function(){
@@ -391,7 +396,10 @@
     /* 기록 하나만 고치는 창이라 '다른 날로 옮기기 · 복제'(그날 전체)는 숨김 */
     card.querySelectorAll('.lgMoveRow').forEach(x=>x.style.display='none');
     window.__lgTmWork={rid:ED.rid,work:ED.work,wt:ED.wt,t:Date.now()};
-    const W=works(ED.rid);if(!W||(!W.list.length&&!ED.work))return;
+    const W=works(ED.rid);
+    if(W&&W.hid&&window.lgHobby){let box=card.querySelector('.lgWkRow');if(!box){box=document.createElement('div');box.className='lgWkRow';let at=document.getElementById('routineInputValue');while(at&&at.parentElement&&at.parentElement!==card)at=at.parentElement;card.insertBefore(box,at&&at.parentElement===card?at:null);}
+      box.innerHTML=lgHobby.chipRowHTML(W.hid,ED.work);lgHobby.bindRow(box,W.hid,()=>ED&&ED.work,tid=>{if(!ED)return;ED.work=tid;ED.wt=tid?lgHobby.tName(tid):'';});return;}
+    if(!W||(!W.list.length&&!ED.work))return;
     let box=card.querySelector('.lgWkRow');if(!box){box=document.createElement('div');box.className='lgWkRow';
       let at=document.getElementById('routineInputValue');while(at&&at.parentElement&&at.parentElement!==card)at=at.parentElement;
       card.insertBefore(box,at&&at.parentElement===card?at:null);}
@@ -419,7 +427,7 @@
     SH={rid,k};
     lgReSheet(`${r.name} · 오늘 ${dur(list.reduce((t,s)=>t+s.min,0))}`,list.map((s,i)=>({txt:txt(s),edit:()=>editWin(k,rid,i)})),
       async()=>set(k,rid,[]),
-      [{label:'추가',run:()=>lgAddPick(r.name,()=>startActivityTimer(rid),()=>{const W=works(rid);if(W&&W.list.length)pick(rid,`${r.name} · 어떤 ${W.kind}?`,w=>{editWin(k,rid,null);ED.work=w.id;ED.wt=w.title;setTimeout(chips,250);});else editWin(k,rid,null);})}],
+      [{label:'추가',run:()=>lgAddPick(r.name,()=>startActivityTimer(rid),()=>{const W=works(rid);if(W&&(W.list.length||W.hid))pick(rid,`${r.name} · 어떤 ${W.kind}?`,w=>{editWin(k,rid,null);ED.work=w.id;ED.wt=w.title;setTimeout(chips,250);});else editWin(k,rid,null);})}],
       async idx=>set(k,rid,get(k,rid).filter((s,i)=>!idx.includes(i))));
     return true;
   }

@@ -725,3 +725,31 @@ select.tfCat{-webkit-appearance:none;appearance:none}
 #lgEvEditSheet input.routineInputText{height:46px!important;min-height:46px!important;font-size:15px!important;padding-top:0!important;padding-bottom:0!important;box-sizing:border-box}
 #lgEvEditSheet textarea.routineInputText{font-size:15px!important;min-height:0!important;padding:11px 12px!important;box-sizing:border-box}
 #lgEvEditSheet .subSelBtn{height:46px!important;min-height:46px!important;font-size:15px!important}
+/* 1228 취미 상세 (하나로) · 대상 고르기 — 기존 hbSum · hbRow · hbWk · hbTlRow 모양 재사용 */
+.lgHbCols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px}
+.lgHbCol{min-width:0}
+.lgHbColT{font-size:var(--fs-1);color:var(--rc-tx2);font-weight:600;margin-top:6px}
+.lgHbCol .hbRow{gap:6px}.lgHbCol .hbRow span{flex:none}.lgHbCol .hbRow b{min-width:0;overflow-wrap:anywhere}
+.lgHbSec{margin-top:14px}
+.lgHbSecT{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+.lgHbSecT b{font-size:var(--fs-3,15px)}.lgHbSecT .hbLink{padding:4px 0}
+.lgHbGrp{font-size:var(--fs-1);color:var(--rc-tx2);font-weight:600;margin:12px 0 2px}
+.lgHbT{display:flex;gap:10px;align-items:center;width:100%;border:0;background:transparent;text-align:left;font:inherit;color:var(--rc-tx);padding:10px 2px;border-bottom:1px solid var(--rc-line2,var(--rc-line))}
+.lgHbT .n{flex:1;min-width:0;font-size:var(--fs-2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgHbT .m{flex:none;max-width:52%;font-size:var(--fs-1);color:var(--rc-tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgHbT .s{flex:none;font-size:11px;border-radius:99px;padding:2px 8px;background:var(--rc-soft);color:var(--rc-tx2)}
+.lgHbT .s_doing{background:var(--rc-gs);color:var(--rc-gd,var(--rc-tx))}
+.lgHbMore{display:block;width:100%;border:0;background:transparent;color:var(--rc-g);font:inherit;font-size:var(--fs-2);font-weight:600;padding:10px 0}
+.lgHbView .hbTl{display:flex;flex-direction:column}
+.lgHbTag{font-style:normal;font-size:var(--fs-1);color:var(--rc-gd,var(--rc-tx));background:var(--rc-gs);border-radius:6px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+.lgHbOpt{font-weight:400;color:var(--rc-mu);font-size:11.5px}
+.lgHbPickCard{max-height:80vh;display:flex;flex-direction:column}
+.lgHbPickCard .lgHbQ{margin:8px 0 4px}
+.lgHbList{flex:1;min-height:120px;max-height:52vh;overflow:auto;display:flex;flex-direction:column}
+.lgHbList .lgHbGrp{margin:10px 0 2px}
+.lgHbIt{border:0;border-bottom:1px solid var(--rc-line2,var(--rc-line));background:transparent;text-align:left;font:inherit;font-size:var(--fs-2);color:var(--rc-tx);padding:11px 4px}
+.lgHbIt.on{color:var(--rc-g);font-weight:700}
+.lgHbNew{color:var(--rc-g);font-weight:600}
+.lgHbNone{color:var(--rc-tx2);font-size:var(--fs-2);text-align:center;padding:24px 8px}
+.lgHbTag{background:transparent!important;border:1px solid var(--rc-line);color:var(--rc-tx2)!important}
+.lgHbT .s_doing{background:transparent;border:1px solid var(--rc-g);color:var(--rc-g)}
