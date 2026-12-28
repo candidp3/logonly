@@ -124,22 +124,22 @@
     const L=lAll(),T=targets(h.id),byName=new Map(T.map(t=>[norm(t.name),t.id])),has=new Set(list.map(x=>x.sig));
     const orphans=Object.keys(L.links).filter(s=>!has.has(s)&&L.links[s]&&(h.ft||[]).includes(L.links[s].rid));
     let ch=false;
+    /* 다시 붙이기는 지난번에 없던 기록(새로 생기거나 바뀐 기록)에만 · 갈 곳이 없으면 그 기록은 지워진 것 → 연결도 지움 */
+    L.known=L.known||{};
+    const sigsOf=rid=>list.filter(x=>x.rid===rid&&x.kind!=='time').map(x=>x.sig);
     if(orphans.length){
-      const free=list.filter(x=>x.kind!=='time'&&!L.links[x.sig]);
-      orphans.forEach(s=>{const o=L.links[s];const pool=free.filter(x=>x.rid===o.rid&&!L.links[x.sig]);let hit=null;
+      const used=new Set();
+      const freshOf=rid=>{const kn=L.known[rid];if(!kn)return [];const ks=new Set(kn);return list.filter(x=>x.rid===rid&&x.kind!=='time'&&!ks.has(x.sig)&&!L.links[x.sig]&&!used.has(x.sig));};
+      orphans.forEach(s=>{const o=L.links[s];const pool=freshOf(o.rid);let hit=null;
         if(o.at)hit=pool.find(x=>x.at&&x.at===o.at&&x.kind!=='memo'); /* 같은 시각에 남긴 기록 (내용 수정 · 날짜 이동) */
         if(!hit&&o.c)hit=pool.filter(x=>cont(x)===o.c).sort((a,b)=>Math.abs(dd(a.k,o.k))-Math.abs(dd(b.k,o.k)))[0]; /* 같은 내용 · 다른 날 (날짜 이동) */
-        if(!hit){const snap=new Set((L.days||{})[o.rid+'|'+o.k]||[]);
-          const fresh=pool.filter(x=>x.k===o.k&&x.kind===o.kind&&!snap.has(cont(x)));
-          const gone=Object.keys(L.links).filter(s2=>s2!==s&&!has.has(s2)&&L.links[s2].rid===o.rid&&L.links[s2].k===o.k).length===0;
-          if(snap.size&&gone&&fresh.length===1)hit=fresh[0];} /* 그날 바뀐 기록이 하나뿐 (내용 수정) */
-        if(hit){L.links[hit.sig]=Object.assign({},o,{k:hit.k,at:hit.at||o.at,c:cont(hit)});delete L.links[s];ch=true;}});
+        /* 내용만 바뀐 기록은 기록창에서 고친 기록을 알고 있을 때만 옮김(onClose) — 지우고 새로 쓴 기록과 구별할 수 없어서 */
+        if(hit){used.add(hit.sig);L.links[hit.sig]=Object.assign({},o,{k:hit.k,at:hit.at||o.at,c:cont(hit)});}
+        delete L.links[s];ch=true;});
     }
-    /* 연결이 있는 날은 그날 기록 내용을 적어 둠 (다음에 바뀐 기록 찾기) */
-    const grp={};list.forEach(x=>{if(x.kind!=='time'){const g=x.rid+'|'+x.k;(grp[g]=grp[g]||[]).push(cont(x));}});
-    const want=new Set(Object.values(L.links).map(l=>l.rid+'|'+l.k));L.days=L.days||{};
-    Object.keys(L.days).forEach(g=>{if(!want.has(g)&&(h.ft||[]).includes(g.split('|')[0])){delete L.days[g];ch=true;}});
-    want.forEach(g=>{if(!(h.ft||[]).includes(g.split('|')[0]))return;const nv=(grp[g]||[]).slice().sort();if(JSON.stringify(nv)!==JSON.stringify(L.days[g]||[])){L.days[g]=nv;ch=true;}});
+    const linkedR=new Set(Object.values(L.links).map(l=>l.rid));
+    (h.ft||[]).forEach(rid=>{if(linkedR.has(rid)){const nv=sigsOf(rid).sort();if(JSON.stringify(nv)!==JSON.stringify(L.known[rid]||null)){L.known[rid]=nv;ch=true;}}else if(L.known[rid]){delete L.known[rid];ch=true;}});
+    if(L.days){delete L.days;ch=true;}
     if(ch&&write!==false)W(LK,L);
     list.forEach(x=>{
       if(x.kind==='time'){x.tg=canon(h.id,x.work);x.tgName=tName(x.tg,x.wt);return;}
@@ -169,7 +169,7 @@
       if(tid)L.links[rec.sig]={tg:tid,rid:rec.rid,k:rec.k,at:rec.at||'',c:cont(rec),kind:rec.kind};
       else if(rec.implicit)L.links[rec.sig]={tg:'',rid:rec.rid,k:rec.k,at:rec.at||'',c:cont(rec),kind:rec.kind}; /* 제목 칸 자동 연결을 끔 */
       else delete L.links[rec.sig];
-      if(h){L.days=L.days||{};const g=rec.rid+'|'+rec.k;L.days[g]=rawRecs(h).filter(x=>x.rid===rec.rid&&x.k===rec.k).map(cont).sort();}
+      if(h){L.known=L.known||{};L.known[rec.rid]=rawRecs(h).filter(x=>x.rid===rec.rid&&x.kind!=='time').map(x=>x.sig).sort();}
       W(LK,L);
     }
     if(tid&&h&&rec.kind!=='memo')autoDoing(h.id,tid);
@@ -314,13 +314,12 @@
     const r=rts().find(x=>x.id===c.rid);if(!r||r.block!=='free')return;const h=hobbyOfItem(r.id);if(!h)return;
     const kind=kindOfItem(r);if(!['range','memo','num','mood','time'].includes(kind))return;
     if(kind==='time'){if(c.mode!=='time')return;if(m.querySelector('.lgWkRow:not(.lgHbRow)'))return;} /* 시간: freetime 칩이 없을 때(첫 기록 직접 입력)만 */
-    const mine=recs(h,false).filter(x=>x.rid===r.id&&x.k===c.k);
+    const mine=recs(h,true).filter(x=>x.rid===r.id&&x.k===c.k); /* 그사이 지운 기록의 연결은 여기서 정리 */
     let edit=null;
     if(kind==='mood'&&c.oi!=null)edit=mine.find(x=>x.oi===c.oi)||null;
     else if(c.ei!=null&&kind!=='time')edit=mine[c.ei]||null;
     else if(LAST&&LAST.rid===r.id&&LAST.k===c.k&&LAST.i!=null&&Date.now()-LAST.t<120000)edit=mine[LAST.i]||null;
-    else if(kind==='num'&&mine.length===1){const inp=document.getElementById('dailyCareNumericPopupInput');if(inp&&inp.value!==''&&Number(inp.value)===Number(mine[0].val))edit=mine[0];}
-    else if((kind==='memo'||kind==='range')&&mine.length===1&&LAST&&LAST.rid===r.id&&Date.now()-LAST.t<120000&&!(typeof routineInputContext!=='undefined'&&routineInputContext&&/add/.test(String(routineInputContext.timeMode||routineInputContext.sub||''))))edit=null;
+    else if(kind==='num'&&mine.length){const inp=document.getElementById('dailyCareNumericPopupInput');const hit=inp&&inp.value!==''?mine.filter(x=>Number(x.val)===Number(inp.value)):[];if(hit.length)edit=hit[hit.length-1];} /* 수치 고치기 창: 지금 값과 같은 기록 */
     if(LAST)LAST.i=null;
     P={mid,rid:r.id,k:c.k,kind,hid:h.id,before:new Set(mine.map(x=>x.sig)),edit:edit&&edit.sig,tg:edit?edit.tg:'',changed:false,saved:false};
     const card=m.querySelector('.routineInputCard,.lifeSheet')||m;card.querySelectorAll('.lgHbRow').forEach(x=>x.remove());
@@ -333,7 +332,13 @@
   function onClose(){
     const p=P;P=null;if(!p||!p.saved)return;
     setTimeout(()=>{try{
-      const h=hobby(p.hid);if(!h)return;const mine=recs(h,true).filter(x=>x.rid===p.rid&&x.k===p.k);
+      const h=hobby(p.hid);if(!h)return;
+      /* 고친 기록: 서명이 바뀌었으면 연결을 새 서명으로 옮김 */
+      if(p.edit){const raw=rawRecs(h).filter(x=>x.rid===p.rid&&x.k===p.k);
+        if(!raw.some(x=>x.sig===p.edit)){const nw=raw.filter(x=>!p.before.has(x.sig));const L=lAll();
+          if(nw.length===1&&L.links[p.edit]){const o=L.links[p.edit];delete L.links[p.edit];L.links[nw[0].sig]=Object.assign({},o,{k:nw[0].k,at:nw[0].at||o.at,c:cont(nw[0])});
+            L.known=L.known||{};L.known[p.rid]=rawRecs(h).filter(x=>x.rid===p.rid&&x.kind!=='time').map(x=>x.sig).sort();W(LK,L);}}}
+      const mine=recs(h,true).filter(x=>x.rid===p.rid&&x.k===p.k);
       const fresh=mine.filter(x=>!p.before.has(x.sig));let tgt=[];
       if(p.edit){const still=mine.find(x=>x.sig===p.edit);if(still)tgt=[still];else if(fresh.length===1)tgt=fresh;}
       if(!p.edit||!tgt.length)tgt=tgt.concat(fresh.filter(x=>!tgt.includes(x)));
@@ -358,6 +363,7 @@
     if(!h)return null;
     migrate();
     const c=chipList(h.id,'');
+    if(!targets(h.id).length)return {kind:kindWord(h),none:kindWord(h)+' 없이',hid:h.id,list:[],more:false,total:0};
     return {kind:kindWord(h),none:kindWord(h)+' 없이',hid:h.id,list:c.shown.map(t=>({id:t.id,title:t.name,sub:t.status==='doing'?'':LAB[t.status]})),more:c.more,total:c.all.length};
   }
   /* 세션 저장 뒤: 하고 싶은 → 진행 중 */

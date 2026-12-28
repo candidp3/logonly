@@ -369,7 +369,7 @@
     const cur=loadActivityTimer();if(cur&&cur.startedAt)return f.apply(this,arguments);
     /* 기록 고치는 창의 [타이머 이어서]: 그 기록의 작품으로 바로 */
     const tw=window.__lgTmWork;window.__lgTmWork=null;if(tw&&tw.rid===id&&Date.now()-tw.t<600000)return startActivityTimer(id,{work:tw.work,wt:tw.wt});
-    const W=works(id);if(!W||(!W.list.length&&!W.hid))return f.apply(this,arguments);
+    const W=works(id);if(!W||(!W.list.length&&!(W.hid&&W.total)))return f.apply(this,arguments); /* 대상이 하나도 없으면 바로 시작 */
     pick(id,`${r.name} 타이머 · 어떤 ${W.kind}?`,w=>startActivityTimer(id,{work:w.id,wt:w.title}));
   });}catch(e){console.warn(e);}
   try{lgWrapAny('stopActivityTimer',f=>function(){
@@ -427,7 +427,7 @@
     SH={rid,k};
     lgReSheet(`${r.name} · 오늘 ${dur(list.reduce((t,s)=>t+s.min,0))}`,list.map((s,i)=>({txt:txt(s),edit:()=>editWin(k,rid,i)})),
       async()=>set(k,rid,[]),
-      [{label:'추가',run:()=>lgAddPick(r.name,()=>startActivityTimer(rid),()=>{const W=works(rid);if(W&&(W.list.length||W.hid))pick(rid,`${r.name} · 어떤 ${W.kind}?`,w=>{editWin(k,rid,null);ED.work=w.id;ED.wt=w.title;setTimeout(chips,250);});else editWin(k,rid,null);})}],
+      [{label:'추가',run:()=>lgAddPick(r.name,()=>startActivityTimer(rid),()=>{const W=works(rid);if(W&&(W.list.length||(W.hid&&W.total)))pick(rid,`${r.name} · 어떤 ${W.kind}?`,w=>{editWin(k,rid,null);ED.work=w.id;ED.wt=w.title;setTimeout(chips,250);});else editWin(k,rid,null);})}],
       async idx=>set(k,rid,get(k,rid).filter((s,i)=>!idx.includes(i))));
     return true;
   }
